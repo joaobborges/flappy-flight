@@ -6,32 +6,7 @@ local _, ns = ...
 
 local oldMaxFps
 
--- Same lookup as the spike (spike/FlappyFlightSpike/Spike.lua).
-local function TaxiMapID()
-    local id = GetTaxiMapID and GetTaxiMapID()
-    if (not id or id == 0) and FlightMapFrame and FlightMapFrame.GetMapID then
-        id = FlightMapFrame:GetMapID()
-    end
-    if (not id or id == 0) and C_Map and C_Map.GetBestMapForUnit then
-        id = C_Map.GetBestMapForUnit("player")
-    end
-    return id
-end
-
--- Returns the source and destination nodes of a flight to slot, or nil.
-local function RouteNodes(slot)
-    local mapID = TaxiMapID()
-    if not (mapID and C_TaxiMap and C_TaxiMap.GetAllTaxiNodes) then return end
-    local ok, nodes = pcall(C_TaxiMap.GetAllTaxiNodes, mapID)
-    if not ok or type(nodes) ~= "table" then return end
-    local src, dst
-    for _, n in ipairs(nodes) do
-        if n.slotIndex == slot then dst = n end
-        if n.slotIndex and TaxiNodeGetType(n.slotIndex) == "CURRENT" then src = n end
-    end
-    return src, dst
-end
-ns.RouteNodes = RouteNodes
+local RouteNodes = ns.Flight.RouteNodes
 
 local hooked = false
 local function Hook()
@@ -44,7 +19,7 @@ local function Hook()
             ns.Print("route key %d-%d (%s > %s)", src.nodeID, dst.nodeID,
                 tostring(src.name), tostring(dst.name))
         else
-            ns.Print("route key unknown (a nodeID is missing): practice mode in phase 2")
+            ns.Print("route key unknown (a nodeID is missing): practice mode")
         end
     end)
 end

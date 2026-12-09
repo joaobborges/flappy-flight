@@ -19,3 +19,11 @@ Glossary for the Flappy Flight add-on (WoW: Forever).
 **Flap**: One click or one Space press. The bird goes up.
 
 **Sanity limit**: The highest score that the add-on accepts for a route: the possible pipes in the flight time x 1.1.
+
+**Best**: The highest score of a character on a route, with the time it was made. Only the best goes to the guild.
+
+**Flight time**: The measured time of a flight on a route, from the start to the landing. The add-on keeps the longest. It sets the sanity limit.
+
+**Share scores**: The setting that lets the add-on send your bests to the guild. When it is off, you still see the guild scores.
+
+**Record alert**: A chat line when a guild member beats your best on a route.
