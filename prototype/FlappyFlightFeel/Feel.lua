@@ -1,8 +1,9 @@
 -- PROTOTYPE (throwaway). Window, input and slash commands for /ff play.
 local addonName, ns = ...
 local Sim = ns.Sim
-local W, H = 260, 440          -- window size (plan 5.2)
-local FW, FH = 240, 330        -- play field size inside the window
+local W, H = 500, 360          -- window size: horizontal (Joao, 2026-12-09; was 260 x 440 in plan 5.2)
+local FW, FH = 480, 280        -- play field size inside the window
+local LAYOUT = "wide"          -- change this to reset old saved values once
 local POOL = 8                 -- pipe pairs in the texture pool (plan 5.6)
 
 local db, c, game, seedFixed
@@ -171,7 +172,7 @@ end
 
 local function help()
   say("/ff play - open the game window (shift-drag to move)")
-  say("/ff preset classic|floaty|snappy - load a preset")
+  say("/ff preset chosen|classic|floaty|snappy - load a preset")
   say("/ff set <name> <value> - change one value, for example /ff set gravity 1200")
   say("/ff show - show all values")
   say("/ff seed <n>|off - fixed course or random course")
@@ -218,9 +219,13 @@ ev:SetScript("OnEvent", function(_, _, name)
   if name ~= addonName then return end
   FlappyFlightFeelDB = FlappyFlightFeelDB or {}
   db = FlappyFlightFeelDB
-  db.preset = db.preset or "classic"
-  db.c = db.c or Sim.copy(Sim.PRESETS.classic)
-  for k, v in pairs(Sim.PRESETS.classic) do if db.c[k] == nil then db.c[k] = v end end
+  if db.layout ~= LAYOUT then -- first load of the wide window: start from the chosen preset and the screen center
+    db.layout, db.preset, db.c = LAYOUT, "chosen", Sim.copy(Sim.PRESETS.chosen)
+    db.point, db.x, db.y = "CENTER", 0, 0
+  end
+  db.preset = db.preset or "chosen"
+  db.c = db.c or Sim.copy(Sim.PRESETS.chosen)
+  for k, v in pairs(Sim.PRESETS.chosen) do if db.c[k] == nil then db.c[k] = v end end
   c = db.c
   build()
   newRun()

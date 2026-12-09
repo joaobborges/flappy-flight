@@ -3,7 +3,9 @@
 Throwaway code for the ticket "Prototype the game feel with /ff play" (#8).
 It is not the real add-on. Do not merge this branch into main.
 
-The question: which gravity, flap speed, pipe speed, pipe spacing and gap size make the game feel good in a 260 x 440 window, at low and high FPS?
+The question: which gravity, flap speed, pipe speed, pipe spacing and gap size make the game feel good in the window, at low and high FPS?
+
+Update 2026-12-09: Joao chose floaty physics with a harder course (preset `chosen`: gap 105, speedUp 2.5, maxSpeed 170, margin 30), and a horizontal window. The window is now 500 x 360 (play field 480 x 280), not 260 x 440. A lower field gives less up and down movement between gaps, so the game is easier. A bot test showed 480 x 230 as too easy; 480 x 280 is near the old difficulty (bot average 37 to 40, old tall window 32 to 34).
 
 ## Install (same setup as Forever BiS)
 
@@ -26,7 +28,7 @@ Run from the repo root:
 | Command | What it does |
 |---|---|
 | `/ff play` | Open the window, or start a new run. |
-| `/ff preset classic`, `floaty`, `snappy` | Load one of the three presets. |
+| `/ff preset chosen`, `classic`, `floaty`, `snappy` | Load a preset. `chosen` is the default. |
 | `/ff set <name> <value>` | Change one value. Example: `/ff set gap 115`. |
 | `/ff show` | Show all values and the maximum pipes for each second. |
 | `/ff seed 42` / `/ff seed off` | Fixed course or random course. |

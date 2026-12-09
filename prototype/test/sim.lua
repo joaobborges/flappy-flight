@@ -13,9 +13,9 @@ local function check(ok, msg)
 end
 
 -- 1. The same seed gives the same course. A different seed gives a different course.
-local a = Sim.new(Sim.copy(Sim.PRESETS.classic), 42, 240, 330)
-local b = Sim.new(Sim.copy(Sim.PRESETS.classic), 42, 240, 330)
-local d = Sim.new(Sim.copy(Sim.PRESETS.classic), 43, 240, 330)
+local a = Sim.new(Sim.copy(Sim.PRESETS.classic), 42, 480, 280)
+local b = Sim.new(Sim.copy(Sim.PRESETS.classic), 42, 480, 280)
+local d = Sim.new(Sim.copy(Sim.PRESETS.classic), 43, 480, 280)
 local same, diff = true, false
 for i = 1, #a.pipes do
     if a.pipes[i].gapY ~= b.pipes[i].gapY then same = false end
@@ -36,7 +36,7 @@ check(inside, "gaps stay inside the margins")
 -- 3. A bot plays 20 courses for each preset at 30 and 144 FPS.
 local function play(name, fps, seed)
     local c = Sim.copy(Sim.PRESETS[name])
-    local g = Sim.new(c, seed, 240, 330)
+    local g = Sim.new(c, seed, 480, 280)
     Sim.flap(g)
     local acc = 0
     while g.state == "play" and g.time < 900 do
@@ -46,12 +46,12 @@ local function play(name, fps, seed)
         for _, p in ipairs(g.pipes) do
             if p.wx + c.pipeW > c.birdX + g.scroll then target = p.gapY; break end
         end
-        if g.y < (target or 165) - 18 and g.vy < 0 then Sim.flap(g) end
+        if g.y < (target or 140) - 18 and g.vy < 0 then Sim.flap(g) end
     end
     return g
 end
 
-for _, name in ipairs({ "floaty", "classic", "snappy" }) do
+for _, name in ipairs({ "chosen", "floaty", "classic", "snappy" }) do
     for _, fps in ipairs({ 30, 144 }) do
         local total, best, sumT = 0, 0, 0
         for seed = 1, 20 do

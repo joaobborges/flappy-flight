@@ -14,6 +14,8 @@ Sim.PRESETS = {
   classic = { gravity = 1400, flap = 420, maxFall = 600, speed = 110, speedUp = 2,  maxSpeed = 170, spacing = 150, gap = 105, birdX = 70, birdSize = 22, pipeW = 46, firstPipe = 320, margin = 40 },
   floaty  = { gravity = 900,  flap = 330, maxFall = 450, speed = 90,  speedUp = 1.5,maxSpeed = 140, spacing = 160, gap = 120, birdX = 70, birdSize = 22, pipeW = 46, firstPipe = 320, margin = 40 },
   snappy  = { gravity = 1900, flap = 470, maxFall = 750, speed = 130, speedUp = 3,  maxSpeed = 200, spacing = 140, gap = 100, birdX = 70, birdSize = 22, pipeW = 46, firstPipe = 320, margin = 40 },
+  -- Joao's choice (2026-12-09): floaty physics, harder course. Margin 30 for the lower, wide field.
+  chosen  = { gravity = 900,  flap = 330, maxFall = 450, speed = 90,  speedUp = 2.5,maxSpeed = 170, spacing = 160, gap = 105, birdX = 70, birdSize = 22, pipeW = 46, firstPipe = 320, margin = 30 },
 }
 Sim.ORDER = { "gravity", "flap", "maxFall", "speed", "speedUp", "maxSpeed", "spacing", "gap", "birdX", "birdSize", "pipeW", "firstPipe", "margin" }
 
