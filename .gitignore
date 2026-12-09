@@ -2,3 +2,10 @@
 *.zip
 .DS_Store
 .vscode/
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+
+# WoW saved variables
+WTF/

@@ -1,0 +1,15 @@
+# BigWigs packager configuration (research ticket #7). The release workflow is phase 5.
+package-as: FlappyFlight
+
+# The add-on is in a subfolder of the repo.
+move-folders:
+  FlappyFlight/FlappyFlight: FlappyFlight
+
+ignore:
+  - docs
+  - tools
+  - spike
+  - prototype
+  - README.md
+  - CONTEXT.md
+  - .luacheckrc
