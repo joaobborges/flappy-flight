@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Flappy Flight Spike
+## Notes: Test add-on. Logs flight-path signals, the route key, a Space key test and guild message tests.
+## Author: Joao
+## Version: 0.0.1-spike
+## SavedVariables: FlappyFlightSpikeDB
+
+Spike.lua
