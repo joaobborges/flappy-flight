@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Flappy Flight Feel (PROTOTYPE)
+## Notes: Throwaway prototype. Tune the game feel with /ff play. Not the real add-on.
+## Author: Joao
+## Version: 0.0.1-prototype
+## SavedVariables: FlappyFlightFeelDB
+
+Sim.lua
+Feel.lua
