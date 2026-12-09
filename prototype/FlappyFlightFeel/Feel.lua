@@ -1,5 +1,6 @@
 -- PROTOTYPE (throwaway). Window, input and slash commands for /ff play.
-local Sim = FFFeelSim
+local addonName, ns = ...
+local Sim = ns.Sim
 local W, H = 260, 440          -- window size (plan 5.2)
 local FW, FH = 240, 330        -- play field size inside the window
 local POOL = 8                 -- pipe pairs in the texture pool (plan 5.6)
@@ -214,7 +215,7 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
 ev:SetScript("OnEvent", function(_, _, name)
-  if name ~= "FlappyFlightFeel" then return end
+  if name ~= addonName then return end
   FlappyFlightFeelDB = FlappyFlightFeelDB or {}
   db = FlappyFlightFeelDB
   db.preset = db.preset or "classic"

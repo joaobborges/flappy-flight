@@ -2,8 +2,10 @@
 -- Pure Lua: no WoW API here, so it can run outside the game for tests.
 -- Units: pixels and seconds. Y goes up from the bottom of the play field.
 
-FFFeelSim = {}
-local Sim = FFFeelSim
+-- Same pattern as Forever BiS: no globals, modules share the add-on namespace.
+local _, ns = ...
+local Sim = {}
+ns.Sim = Sim
 
 Sim.STEP = 1 / 60 -- fixed time step (plan 5.6)
 
@@ -43,7 +45,6 @@ end
 function Sim.fill(g)
   local c = g.c
   while true do
-    local last = g.pipes[#g.pipes]
     local wx = c.firstPipe + g.nextIndex * c.spacing
     if wx - g.scroll > g.W + c.spacing then break end
     local lo = c.margin + c.gap / 2

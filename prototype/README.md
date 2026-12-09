@@ -5,11 +5,21 @@ It is not the real add-on. Do not merge this branch into main.
 
 The question: which gravity, flap speed, pipe speed, pipe spacing and gap size make the game feel good in a 260 x 440 window, at low and high FPS?
 
-## Install
+## Install (same setup as Forever BiS)
 
-1. Copy the folder `prototype/FlappyFlightFeel` to `World of Warcraft/_classic_era_/Interface/AddOns/` (use the AddOns folder of your Forever client).
-2. Start the game or type `/reload`. The chat shows "FF feel: loaded".
-3. Type `/ff play`. Shift-drag the window to move it.
+1. Clone the repo and check out the branch `prototype/game-feel`.
+2. Make a symbolic link from the game to the prototype folder, so a `/reload` loads each change:
+   - macOS: `ln -s "$PWD/prototype/FlappyFlightFeel" "/Applications/World of Warcraft/_forever_/Interface/AddOns/FlappyFlightFeel"`
+   - Windows (no admin needed): `mklink /J "<WoW folder>\_forever_\Interface\AddOns\FlappyFlightFeel" "%CD%\prototype\FlappyFlightFeel"`
+3. Start the game or type `/reload`. The chat shows "FF feel: loaded".
+4. Type `/ff play`. Shift-drag the window to move it.
+
+## Checks outside the game
+
+Run from the repo root:
+
+- `lua5.1 prototype/test/sim.lua` (same seed gives the same course, a bot plays each preset at 30 and 144 FPS)
+- `cd prototype && luacheck .`
 
 ## Commands
 
