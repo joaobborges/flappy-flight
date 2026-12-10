@@ -12,7 +12,7 @@ Glossary for the Flappy Flight add-on (WoW: Forever).
 
 **Course version (cv)**: A number that changes when the course constants or the course generator change. Records with another course version do not count.
 
-**Run**: One game from the first flap to a crash or the landing. You can play many runs in one flight.
+**Run**: One game from the first flap to a crash or the landing. A flight has one run (one chance). Practice can have many runs.
 
 **Practice**: A game with `/ff play`, not on a flight. It uses a random course. The score does not count for the leaderboard.
 
@@ -22,8 +22,20 @@ Glossary for the Flappy Flight add-on (WoW: Forever).
 
 **Best**: The highest score of a character on a route, with the time it was made. Only the best goes to the guild.
 
+**Personal best**: Your own best on a route. A run that beats it is a new personal best.
+
+**Route record**: The highest best of all guild members on a route.
+
 **Flight time**: The measured time of a flight on a route, from the start to the landing. The add-on keeps the longest. It sets the sanity limit.
 
 **Share scores**: The setting that lets the add-on send your bests to the guild. When it is off, you still see the guild scores.
 
 **Record alert**: A chat line when a guild member beats your best on a route.
+
+**Countdown**: The 3 seconds after the flight start, before the run can start. It tells the player that a flight has one chance.
+
+**Race strip**: The bar at the bottom of the field. It shows the best of each guild member on the route and your live score.
+
+**Flag**: A mark on the obstacle where a guild member's best ended.
+
+**Result view**: The view that replaces the field when the run ends (crash or landing): portrait, run score, route record and guild rank.
