@@ -18,7 +18,9 @@
 --   /ff art dead         show the result view now (preview)
 --   /ff art treeid <n>   try a tree model file ID
 --   /ff art top          upside-down trees at the top on/off
---   /ff art boxes        show the hit boxes under the trees
+--   /ff art boxes        show the hit shape over the trees
+--   /ff art round <0-1>  round corners at the gap end (1 = half circle)
+--   /ff art shrink <n>   hit width as part of the tree width (0.3 to 1)
 
 local _, ns = ...
 local Window, Sim = ns.Window, ns.Sim
@@ -186,6 +188,8 @@ local PIPES = {
 -- height = ground to gap, width = height x (model width / model height).
 -- The camera frames the model bounding box, so the model fills the frame.
 local trees = { scenes = {}, file = nil, aspect = nil, boxes = false, topDown = true }
+-- Hit shape defaults (Joao 11:09: crop the empty corners). Change live: /ffart round, /ffart shrink.
+Sim.COURSE.treeRound, Sim.COURSE.treeShrink = 1, 0.9
 local FOV = 0.5
 
 local function NewScene(field)
@@ -200,9 +204,22 @@ local function NewScene(field)
     if sc.SetLightDiffuseColor then sc:SetLightDiffuseColor(0.8, 0.8, 0.8) end
     sc.actor = sc:CreateActor()
     sc.actor:SetUseCenterForOrigin(true, true, true) -- model centered on its box
-    sc.box = sc:CreateTexture(nil, "OVERLAY")
-    sc.box:SetAllPoints()
-    sc.box:SetColorTexture(1, 0, 0, 0.25)
+    -- Hit shape overlay: body rectangle, cap rectangle and 2 corner circles.
+    sc.box = CreateFrame("Frame", nil, field)
+    sc.box:SetFrameLevel(field:GetFrameLevel() + 3)
+    local function Part(round)
+        local t = sc.box:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(1, 0, 0, 0.3)
+        if round and sc.box.CreateMaskTexture then
+            local m = sc.box:CreateMaskTexture()
+            m:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(t)
+            t:AddMaskTexture(m)
+        end
+        return t
+    end
+    sc.box.body, sc.box.cap = Part(false), Part(false)
+    sc.box.c1, sc.box.c2 = Part(true), Part(true)
     sc:Hide()
     return sc
 end
@@ -238,7 +255,6 @@ local function SetTrees(file)
     for i, sc in ipairs(trees.scenes) do
         sc.actor:SetModelByFileID(file)
         sc.upsideDown = (i % 2 == 0)
-        sc.box:SetShown(trees.boxes)
     end
     local tries = 0
     local function Check()
@@ -259,14 +275,40 @@ local function SetTrees(file)
     Check()
 end
 
-local function Place(sc, cx, y, h, show)
-    if not show or h < 4 then sc:Hide() return end
+local function R(t, field, x, y, w, h)
+    t:ClearAllPoints()
+    t:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", x, y)
+    t:SetSize(math.max(1, w), math.max(1, h))
+end
+
+-- Draw the hit shape of Sim.lua (tree mode). dir 1: tip at the top (bottom tree).
+local function DrawShape(b, field, cx, y, h, dir)
+    local c = Sim.COURSE
+    local w = h * trees.aspect * (c.treeShrink or 1)
+    local Rr = w / 2 * (c.treeRound or 0)
+    local tip = dir == 1 and y + h or y
+    local core = tip - dir * Rr
+    local lo, hi = math.min(y + (dir == 1 and 0 or h), core), math.max(y + (dir == 1 and 0 or h), core)
+    R(b.body, field, cx - w / 2, lo, w, hi - lo)
+    R(b.cap, field, cx - w / 2 + Rr, math.min(core, tip), w - 2 * Rr, Rr)
+    R(b.c1, field, cx - w / 2, core - Rr, 2 * Rr, 2 * Rr)
+    R(b.c2, field, cx + w / 2 - 2 * Rr, core - Rr, 2 * Rr, 2 * Rr)
+end
+
+local function Place(sc, cx, y, h, show, dir)
+    if not show or h < 4 then sc:Hide(); sc.box:Hide() return end
     local _, field = Window.Frame()
     local w = h * trees.aspect
     sc:ClearAllPoints()
     sc:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", cx - w / 2, y)
     sc:SetSize(w, h)
     sc:Show()
+    if trees.boxes then
+        DrawShape(sc.box, field, cx, y, h, dir)
+        sc.box:Show()
+    else
+        sc.box:Hide()
+    end
 end
 
 -- Each frame: a tree from the ground to the gap, and an upside-down tree from
@@ -281,11 +323,11 @@ local function UpdateTrees(g)
         if p and x < Sim.FIELD_W + 150 and x > -150 then
             local cx = x + c.pipeW / 2
             local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
-            Place(bot, cx, 0, lo, true)
-            Place(top, cx, hi, Sim.FIELD_H - hi, trees.topDown)
+            Place(bot, cx, 0, lo, true, 1)
+            Place(top, cx, hi, Sim.FIELD_H - hi, trees.topDown, -1)
         else
-            bot:Hide()
-            top:Hide()
+            bot:Hide(); bot.box:Hide()
+            top:Hide(); top.box:Hide()
         end
     end
 end
@@ -293,7 +335,7 @@ end
 local function TreesOff()
     trees.on = false
     Sim.COURSE.tree = nil
-    for _, sc in ipairs(trees.scenes) do sc:Hide() end
+    for _, sc in ipairs(trees.scenes) do sc:Hide(); sc.box:Hide() end
 end
 
 function P.ApplyPipes()
@@ -757,8 +799,13 @@ local function ArtCommand(arg)
         Say("trees: upside-down trees at the top %s", trees.topDown and "on" or "off")
     elseif cmd == "boxes" then
         trees.boxes = not trees.boxes
-        for _, sc in ipairs(trees.scenes) do sc.box:SetShown(trees.boxes) end
-        Say("trees: hit boxes %s", trees.boxes and "on" or "off")
+        Say("trees: hit shape %s", trees.boxes and "on" or "off")
+    elseif cmd == "round" and tonumber(rest) then
+        Sim.COURSE.treeRound = math.max(0, math.min(1, tonumber(rest)))
+        Say("trees: round corners %.2f (0 = square, 1 = half circle)", Sim.COURSE.treeRound)
+    elseif cmd == "shrink" and tonumber(rest) then
+        Sim.COURSE.treeShrink = math.max(0.3, math.min(1, tonumber(rest)))
+        Say("trees: hit width %.2f of the tree width", Sim.COURSE.treeShrink)
     elseif cmd == "dead" then
         P.ShowResult(Window.Game())
     else

@@ -102,12 +102,21 @@ local function Hit(g, p)
     local bx = c.birdX + g.scroll -- bird world X (left edge)
     local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
     if c.tree then
-        -- PROTOTYPE (ticket #19): the hit box is the box around the tree model.
-        -- Tree height = ground to gap (or gap to top). Width = height x treeAspect.
+        -- PROTOTYPE (ticket #19): the hit box is the box around the tree model,
+        -- treeShrink as wide, with round corners at the gap end (radius =
+        -- treeRound x half width). The bird is a circle. Joao 11:09: no hits on
+        -- the empty corners of the box.
         local cx = p.wx + c.pipeW / 2
-        local function OverX(w) return bx + c.birdSize > cx - w / 2 and bx < cx + w / 2 end
-        return ((g.y - half) < lo and OverX(lo * c.treeAspect))
-            or ((g.y + half) > hi and OverX((g.H - hi) * c.treeAspect))
+        local bcx, r = bx + half, half
+        local function TreeHit(h, tipY, dir)
+            local w = h * c.treeAspect * (c.treeShrink or 1)
+            local R = w / 2 * (c.treeRound or 0)
+            local dx = math.max(0, math.abs(bcx - cx) - (w / 2 - R))
+            local core = tipY - dir * R
+            local dy = math.max(0, dir * (g.y - core))
+            return dx * dx + dy * dy < (R + r) * (R + r)
+        end
+        return TreeHit(lo, lo, 1) or TreeHit(g.H - hi, hi, -1)
     end
     if bx + c.birdSize <= p.wx or bx >= p.wx + c.pipeW then return false end
     return (g.y - half) < lo or (g.y + half) > hi
@@ -118,7 +127,7 @@ local function PassX(g, p)
     local c = g.c
     if not c.tree then return p.wx + c.pipeW end
     local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
-    return p.wx + c.pipeW / 2 + math.max(lo, g.H - hi) * c.treeAspect / 2
+    return p.wx + c.pipeW / 2 + math.max(lo, g.H - hi) * c.treeAspect * (c.treeShrink or 1) / 2
 end
 
 -- One fixed step. Returns true when the bird passed a pipe in this step.
