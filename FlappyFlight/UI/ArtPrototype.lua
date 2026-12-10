@@ -16,6 +16,12 @@
 --   /ff art face <deg>   turn the bird model
 --   /ff art zoom <n>     camera distance scale of the bird model (default 1)
 --   /ff art dead         show the result view now (preview)
+--   /ff art treeid <n>   try a tree model file ID
+--   /ff art treesize <n> tree size factor (default 1)
+--   /ff art flip         mirror the tree positions (if trees move the wrong way)
+--   /ff art top          upside-down trees at the top on/off
+--   /ff art boxes        show the hit boxes under the trees
+--   /ff art posmode      if the trees are in the wrong place, try this
 
 local _, ns = ...
 local Window, Sim = ns.Window, ns.Sim
@@ -160,7 +166,16 @@ function P.ApplyBird()
 end
 
 ------------------------------------------------------------------------ PIPES
+-- Tree models: file IDs from the community listfile (wowdev/wow-listfile).
+-- One ModelScene over the field holds all trees (16 actors): cheap.
 local PIPES = {
+    { name = "Trees: Elwynn canopy", tree = 189927 },   -- world/azeroth/elwynn/.../elwynntreecanopy01.m2
+    { name = "Trees: Elwynn pine", tree = 189924 },     -- .../elwynntree01/elwynnpine01.m2
+    { name = "Trees: Durotar", tree = 201803 },         -- world/kalimdor/durotar/.../durotartree01.m2
+    { name = "Trees: Barrens", tree = 201394 },         -- world/kalimdor/barrens/.../barrenstree01.m2
+    { name = "Trees: Feralas", tree = 201935 },         -- world/kalimdor/feralas/.../feralastree01.m2
+    { name = "Trees: Duskwood spooky", tree = 189547 }, -- world/azeroth/duskwood/.../duskwoodspookytree01.m2
+    { name = "Trees: Stranglethorn", tree = 190316 },   -- .../stranglethorntree01.m2
     { name = "Green color (now)", color = { 0.2, 0.65, 0.2 } },
     { name = "Rock tile", file = "Interface\\FrameGeneral\\UI-Background-Rock" },
     { name = "Marble tile", file = "Interface\\FrameGeneral\\UI-Background-Marble" },
@@ -168,9 +183,107 @@ local PIPES = {
     { name = "Stone pillar (achievement frame)", file = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal-Desaturated" },
 }
 
+------------------------------------------------------------------------ TREES
+-- 2D field position -> 3D: camera on +X looks to the origin, Y is right, Z is up.
+local trees = { scene = nil, actors = {}, file = nil, flip = 1, mul = 1, topDown = true, div = true }
+local CAM_D, FOV = 60, 0.6
+local K = 2 * CAM_D * math.tan(FOV / 2) / Sim.FIELD_H -- world units per pixel
+
+local function WY(px) return (px - Sim.FIELD_W / 2) * K * trees.flip end
+local function WZ(py) return (py - Sim.FIELD_H / 2) * K end
+
+local function EnsureTrees()
+    if trees.scene then return trees.scene end
+    local _, field = Window.Frame()
+    local sc = CreateFrame("ModelScene", nil, field)
+    sc:SetAllPoints()
+    sc:SetFrameLevel(field:GetFrameLevel() + 2) -- under the bird model (+5)
+    sc:SetCameraPosition(CAM_D, 0, 0)
+    sc:SetCameraOrientationByYawPitchRoll(math.pi, 0, 0)
+    sc:SetCameraFieldOfView(FOV)
+    if sc.SetCameraNearClip then sc:SetCameraNearClip(0.1) end
+    if sc.SetCameraFarClip then sc:SetCameraFarClip(500) end
+    if sc.SetLightVisible then sc:SetLightVisible(true) end
+    if sc.SetLightDirection then sc:SetLightDirection(-0.5, 0.3, -0.8) end
+    if sc.SetLightAmbientColor then sc:SetLightAmbientColor(0.7, 0.7, 0.7) end
+    if sc.SetLightDiffuseColor then sc:SetLightDiffuseColor(0.8, 0.8, 0.8) end
+    for i = 1, 16 do
+        local a = sc:CreateActor()
+        a:SetUseCenterForOrigin(false, false, false)
+        trees.actors[i] = a
+    end
+    trees.scene = sc
+    return sc
+end
+
+-- Model height in model units (after load). nil while it loads.
+local function TreeHeight(a)
+    local x1, y1, z1, x2, y2, z2 = a:GetActiveBoundingBox()
+    if not z2 or z2 - z1 <= 0 then return nil end
+    return z1, z2
+end
+
+local function SetTrees(file)
+    local sc = EnsureTrees()
+    trees.file = file
+    for _, a in ipairs(trees.actors) do
+        a:SetModelByFileID(file)
+        a:SetRoll(0)
+        a:Hide()
+    end
+    sc:Show()
+    C_Timer.After(0.5, function()
+        local z1, z2 = TreeHeight(trees.actors[1])
+        Say("trees: file %d, model height %s", file, z1 and ("%.1f"):format(z2 - z1) or "NONE (not loaded or wrong ID)")
+    end)
+end
+
+-- Each frame: put a tree on each bottom pipe (top of the tree at the gap) and an
+-- upside-down tree on each top pipe. A tree is as high as the field (280 px).
+local function UpdateTrees(g)
+    if not (trees.scene and trees.scene:IsShown()) then return end
+    local c = g.c
+    for i = 1, 8 do
+        local p = g.pipes[i]
+        local bot, top = trees.actors[i * 2 - 1], trees.actors[i * 2]
+        local x = p and (p.wx - g.scroll)
+        local z1, z2 = TreeHeight(bot)
+        if p and z1 and x < Sim.FIELD_W + 80 and x + c.pipeW > -80 then
+            local s = Sim.FIELD_H * K / (z2 - z1) * trees.mul
+            local cy = WY(x + c.pipeW / 2)
+            local gapLo, gapHi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
+            bot:SetScale(s)
+            local d = trees.div and s or 1 -- does SetScale also scale the position? /ffart posmode
+            bot:SetPosition(0, cy / d, (WZ(gapLo) - z2 * s) / d)
+            bot:Show()
+            if trees.topDown then
+                top:SetScale(s)
+                top:SetRoll(math.pi)
+                top:SetPosition(0, cy / d, (WZ(gapHi) + z2 * s) / d)
+                top:Show()
+            else
+                top:Hide()
+            end
+        else
+            bot:Hide()
+            top:Hide()
+        end
+    end
+end
+
 function P.ApplyPipes()
     local _, pipeTex = Window.Parts()
     local opt = PIPES[choice.pipes]
+    if trees.scene then trees.scene:Hide() end
+    if opt.tree then
+        -- Collision stays on the pipe boxes. Show them faint, so Joao can compare.
+        for _, pair in ipairs(pipeTex) do
+            for _, t in pairs(pair) do t:SetColorTexture(1, 1, 1, trees.boxes and 0.25 or 0) end
+        end
+        SetTrees(trees.custom or opt.tree)
+        Say("pipes: %s (file %d). /ffart boxes shows the hit boxes.", opt.name, trees.custom or opt.tree)
+        return
+    end
     for _, pair in ipairs(pipeTex) do
         for _, t in pairs(pair) do
             if opt.color then
@@ -187,14 +300,28 @@ function P.ApplyPipes()
 end
 
 ------------------------------------------------------------------------ SKY
+-- Sky images: file IDs from the community listfile. Clouds scroll slowly.
 local SKIES = {
+    { name = "Login sky, human (+ clouds)", kind = "image", file = 131945, clouds = 131944 }, -- glues/models/ui_human/mm_sky_02, mm_clouds_03
+    { name = "Login sky, orc (+ clouds)", kind = "image", file = 132001, clouds = 132000 },   -- ui_orc/mm_orc_sky_01, mm_orc_clouds_01
+    { name = "Login sky, tauren (+ clouds)", kind = "image", file = 132045, clouds = 132038 }, -- ui_tauren/sky1, clouds
+    { name = "Login sky, main menu (+ clouds)", kind = "image", file = 131965, clouds = 131964 }, -- ui_mainmenu/mm_sky_01, mm_clouds_01
+    { name = "Loading screen Forever, Eastern Kingdoms", kind = "image", file = 7963776, crop = true }, -- camelot160/main/loadscreen_camelot_easternkingdom
+    { name = "Loading screen Forever, Kalimdor", kind = "image", file = 7963779, crop = true },
+    { name = "Loading screen classic wide, Eastern Kingdoms", kind = "image", file = 343001, crop = true },
+    { name = "Loading screen classic wide, Kalimdor", kind = "image", file = 343002, crop = true },
     { name = "Blue color (now)", kind = "color" },
     { name = "Gradient sky (SetGradient)", kind = "gradient" },
     { name = "Map art of the current zone", kind = "map", level = "zone" },
     { name = "Map art of the continent", kind = "map", level = "continent" },
 }
 
-local function HideMap() for _, t in ipairs(mapTex) do t:Hide() end end
+local cloudTex, cloudSpeed = nil, 0
+local function HideMap()
+    for _, t in ipairs(mapTex) do t:Hide() end
+    if cloudTex then cloudTex:Hide() end
+    cloudSpeed = 0
+end
 
 local function MapID(level)
     local id = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
@@ -258,7 +385,26 @@ function P.ApplySky()
     local opt = SKIES[choice.sky]
     HideMap()
     skyTex:SetColorTexture(0.25, 0.45, 0.7, 1)
-    if opt.kind == "gradient" then
+    skyTex:SetTexCoord(0, 1, 0, 1)
+    if opt.kind == "image" then
+        skyTex:SetTexture(opt.file)
+        local c = CreateColor(1, 1, 1, 1)
+        skyTex:SetGradient("VERTICAL", c, c)
+        if opt.crop then
+            -- Field is 480 x 280 (1.71:1). Cut a band from the middle of the image.
+            skyTex:SetTexCoord(0, 1, 0.12, 0.88)
+        end
+        if opt.clouds then
+            if not cloudTex then
+                cloudTex = field:CreateTexture(nil, "BACKGROUND", nil, 2)
+                cloudTex:SetAllPoints()
+            end
+            cloudTex:SetTexture(opt.clouds, "REPEAT", "CLAMP")
+            cloudTex:Show()
+            cloudSpeed = 0.01 -- texture widths per second
+        end
+        Say("sky: %s (file %d%s)", opt.name, opt.file, opt.clouds and (", clouds " .. opt.clouds) or "")
+    elseif opt.kind == "gradient" then
         skyTex:SetColorTexture(1, 1, 1, 1)
         skyTex:SetGradient("VERTICAL", CreateColor(0.55, 0.75, 0.95, 1), CreateColor(0.1, 0.2, 0.45, 1))
         Say("sky: gradient")
@@ -449,6 +595,11 @@ local function Tick()
         lastState = g.state
     end
     UpdateStrip(g)
+    UpdateTrees(g)
+    if cloudSpeed > 0 and cloudTex then
+        local o = (GetTime() * cloudSpeed) % 1
+        cloudTex:SetTexCoord(o, o + 1, 0, 1)
+    end
     cpuSum, cpuN = cpuSum + (debugprofilestop() - t0), cpuN + 1
     if GetTime() - cpuShown > 1 and barText then
         cpuShown = GetTime()
@@ -462,12 +613,13 @@ local ORDER = { "bird", "pipes", "sky", "strip", "result" }
 local LISTS = { bird = BIRDS, pipes = PIPES, sky = SKIES, strip = STRIPS, result = RESULTS }
 local APPLY = { bird = "ApplyBird", pipes = "ApplyPipes", sky = "ApplySky", strip = "ApplyStrip", result = "ApplyResult" }
 local VARIANTS = {
-    A = { bird = 2, pipes = 2, sky = 2, strip = 1, result = 1 }, -- taxi model, rock, gradient, circles, 2D portrait
-    B = { bird = 3, pipes = 3, sky = 3, strip = 2, result = 2 }, -- journal model, marble, zone map, atlases, 3D
-    C = { bird = 4, pipes = 4, sky = 4, strip = 3, result = 3 }, -- 2D bird, dark tile, continent map, flags, 3D zoom
+    A = { bird = 2, pipes = 9, sky = 10, strip = 1, result = 1 }, -- taxi model, rock, gradient, circles, 2D portrait
+    B = { bird = 3, pipes = 10, sky = 11, strip = 2, result = 2 }, -- journal model, marble, zone map, atlases, 3D
+    C = { bird = 4, pipes = 11, sky = 12, strip = 3, result = 3 }, -- 2D bird, dark tile, continent map, flags, 3D zoom
+    D = { bird = 2, pipes = 1, sky = 1, strip = 1, result = 1 }, -- Joao 10:55: A + trees + better sky
 }
-local variantKeys = { "A", "B", "C" }
-local variant = "A"
+local variantKeys = { "D", "A", "B", "C" }
+local variant = "D"
 
 function P.UpdateBar(cpu)
     local t = { ("|cffffd100Variant %s|r"):format(variant) }
@@ -569,6 +721,25 @@ local function ArtCommand(arg)
     elseif cmd == "zoom" and tonumber(rest) then
         custom.zoom = tonumber(rest)
         P.ApplyBird()
+    elseif cmd == "treeid" and tonumber(rest) then
+        trees.custom = tonumber(rest)
+        if not PIPES[choice.pipes].tree then choice.pipes = 1 end
+        P.ApplyPipes()
+    elseif cmd == "flip" then
+        trees.flip = -trees.flip
+        Say("trees: mirror %s", trees.flip < 0 and "on" or "off")
+    elseif cmd == "treesize" and tonumber(rest) then
+        trees.mul = tonumber(rest)
+        Say("trees: size x%.2f", trees.mul)
+    elseif cmd == "top" then
+        trees.topDown = not trees.topDown
+        Say("trees: upside-down trees at the top %s", trees.topDown and "on" or "off")
+    elseif cmd == "posmode" then
+        trees.div = not trees.div
+        Say("trees: position divided by scale %s", trees.div and "on" or "off")
+    elseif cmd == "boxes" then
+        trees.boxes = not trees.boxes
+        P.ApplyPipes()
     elseif cmd == "dead" then
         P.ShowResult(Window.Game())
     else
@@ -579,7 +750,7 @@ local function ArtCommand(arg)
         P.UpdateBar()
     end
 end
-ns.Command("art", ArtCommand, "PROTOTYPE A|B|C|bird|pipes|sky|strip|result|id <n>|anim <n>|face <deg>|zoom <n>|dead")
+ns.Command("art", ArtCommand, "PROTOTYPE D|A|B|C|bird|pipes|sky|strip|result|id <n>|anim <n>|face <deg>|zoom <n>|dead")
 -- Own slash command too: the old FlappyFlightFeel prototype also takes /ff.
 SLASH_FLAPPYFLIGHTART1 = "/ffart"
 SlashCmdList.FLAPPYFLIGHTART = ArtCommand
