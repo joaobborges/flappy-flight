@@ -216,11 +216,11 @@ local function EnsureTrees()
     return sc
 end
 
--- Model height in model units (after load). nil while it loads.
-local function TreeHeight(a)
+-- Model size (model units) after load: width (largest side) and the top Z.
+local function TreeSize(a)
     local x1, y1, z1, x2, y2, z2 = a:GetActiveBoundingBox()
     if not z2 or z2 - z1 <= 0 then return nil end
-    return z1, z2
+    return math.max(x2 - x1, y2 - y1), z1, z2
 end
 
 local function SetTrees(file)
@@ -233,13 +233,34 @@ local function SetTrees(file)
     end
     sc:Show()
     C_Timer.After(0.5, function()
-        local z1, z2 = TreeHeight(trees.actors[1])
-        Say("trees: file %d, model height %s", file, z1 and ("%.1f"):format(z2 - z1) or "NONE (not loaded or wrong ID)")
+        local w, z1, z2 = TreeSize(trees.actors[1])
+        Say("trees: file %d, model %s", file, w and ("width %.1f height %.1f"):format(w, z2 - z1) or "NONE (not loaded or wrong ID)")
     end)
 end
 
--- Each frame: put a tree on each bottom pipe (top of the tree at the gap) and an
--- upside-down tree on each top pipe. A tree is as high as the field (280 px).
+-- Tree hit shape (Sim.lua, PROTOTYPE): crown = pipe width (46) x CROWN_H at the
+-- gap, trunk = TRUNK_W wide from the crown to the field edge.
+local TRUNK_W, CROWN_H = 12, 56
+local TRUNK_FILE = 189933 -- world/azeroth/elwynn/passivedoodads/trees/elwynntreetalltrunk.blp
+local trunkTex, boxTex = {}, {}
+
+local function Tex(list, i, layer)
+    if list[i] then return list[i] end
+    local _, field = Window.Frame()
+    local t = field:CreateTexture(nil, layer, nil, 3)
+    list[i] = t
+    return t
+end
+
+local function Rect(t, x, y, w, h)
+    t:ClearAllPoints()
+    t:SetPoint("BOTTOMLEFT", select(2, Window.Frame()), "BOTTOMLEFT", x, y)
+    t:SetSize(math.max(1, w), math.max(1, h))
+    t:Show()
+end
+
+-- Each frame: a tree on each bottom pipe (top of the crown at the gap) and an
+-- upside-down tree on each top pipe. The crown is as wide as the pipe.
 local function UpdateTrees(g)
     if not (trees.scene and trees.scene:IsShown()) then return end
     local c = g.c
@@ -247,41 +268,69 @@ local function UpdateTrees(g)
         local p = g.pipes[i]
         local bot, top = trees.actors[i * 2 - 1], trees.actors[i * 2]
         local x = p and (p.wx - g.scroll)
-        local z1, z2 = TreeHeight(bot)
-        if p and z1 and x < Sim.FIELD_W + 80 and x + c.pipeW > -80 then
-            local s = Sim.FIELD_H * K / (z2 - z1) * trees.mul
-            local cy = WY(x + c.pipeW / 2)
-            local gapLo, gapHi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
-            bot:SetScale(s)
+        local w, z1, z2 = TreeSize(bot)
+        local tb, tt = Tex(trunkTex, i * 2 - 1, "BORDER"), Tex(trunkTex, i * 2, "BORDER")
+        local cb, ct = Tex(boxTex, i * 2 - 1, "OVERLAY"), Tex(boxTex, i * 2, "OVERLAY")
+        if p and w and x < Sim.FIELD_W + 80 and x + c.pipeW > -80 then
+            local s = c.pipeW * K / w * trees.mul
             local d = trees.div and s or 1 -- does SetScale also scale the position? /ffart posmode
-            bot:SetPosition(0, cy / d, (WZ(gapLo) - z2 * s) / d)
+            local cx = x + c.pipeW / 2
+            local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
+            bot:SetScale(s)
+            bot:SetPosition(0, WY(cx) / d, (WZ(lo) - z2 * s) / d)
             bot:Show()
+            -- Trunk texture under the crown, down to the ground.
+            Rect(tb, cx - TRUNK_W / 2, 0, TRUNK_W, lo - CROWN_H / 2)
+            if trees.boxes then
+                Rect(cb, x, lo - CROWN_H, c.pipeW, CROWN_H)
+            else
+                cb:Hide()
+            end
             if trees.topDown then
                 top:SetScale(s)
                 top:SetRoll(math.pi)
-                top:SetPosition(0, cy / d, (WZ(gapHi) + z2 * s) / d)
+                top:SetPosition(0, WY(cx) / d, (WZ(hi) + z2 * s) / d)
                 top:Show()
+                Rect(tt, cx - TRUNK_W / 2, hi + CROWN_H / 2, TRUNK_W, Sim.FIELD_H - hi - CROWN_H / 2)
+                if trees.boxes then Rect(ct, x, hi, c.pipeW, CROWN_H) else ct:Hide() end
             else
                 top:Hide()
+                tt:Hide()
+                ct:Hide()
             end
         else
-            bot:Hide()
-            top:Hide()
+            bot:Hide(); top:Hide(); tb:Hide(); tt:Hide(); cb:Hide(); ct:Hide()
         end
     end
+end
+
+local function TreeTextures(on)
+    for i = 1, 16 do
+        local t = Tex(trunkTex, i, "BORDER")
+        t:SetTexture(TRUNK_FILE, "CLAMP", "REPEAT")
+        t:SetVertTile(true)
+        local b = Tex(boxTex, i, "OVERLAY")
+        b:SetColorTexture(1, 0, 0, 0.3)
+        if not on then t:Hide(); b:Hide() end
+    end
+    -- The hit shape in Sim.lua follows the trees only while trees show.
+    Sim.COURSE.tree = on or nil
+    Sim.COURSE.trunkW, Sim.COURSE.crownH = TRUNK_W, CROWN_H
 end
 
 function P.ApplyPipes()
     local _, pipeTex = Window.Parts()
     local opt = PIPES[choice.pipes]
     if trees.scene then trees.scene:Hide() end
+    TreeTextures(opt.tree and true or false)
     if opt.tree then
-        -- Collision stays on the pipe boxes. Show them faint, so Joao can compare.
+        -- The pipe boxes hide: the trunk textures and the tree models replace them.
         for _, pair in ipairs(pipeTex) do
-            for _, t in pairs(pair) do t:SetColorTexture(1, 1, 1, trees.boxes and 0.25 or 0) end
+            for _, t in pairs(pair) do t:SetColorTexture(0, 0, 0, 0) end
         end
         SetTrees(trees.custom or opt.tree)
-        Say("pipes: %s (file %d). /ffart boxes shows the hit boxes.", opt.name, trees.custom or opt.tree)
+        Say("pipes: %s (file %d). Hit shape: crown %d x %d, trunk %d wide. /ffart boxes shows the crown boxes.",
+            opt.name, trees.custom or opt.tree, Sim.COURSE.pipeW, CROWN_H, TRUNK_W)
         return
     end
     for _, pair in ipairs(pipeTex) do

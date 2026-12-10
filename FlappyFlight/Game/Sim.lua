@@ -101,7 +101,17 @@ local function Hit(g, p)
     local half = c.birdSize / 2
     local bx = c.birdX + g.scroll -- bird world X (left edge)
     if bx + c.birdSize <= p.wx or bx >= p.wx + c.pipeW then return false end
-    return (g.y - half) < (p.gapY - c.gap / 2) or (g.y + half) > (p.gapY + c.gap / 2)
+    local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
+    if c.tree then
+        -- PROTOTYPE (ticket #19): tree shape. Crown = pipe width x crownH at the gap,
+        -- trunk = trunkW wide in the middle, from the crown to the field edge.
+        local cx = p.wx + c.pipeW / 2
+        local onTrunk = bx + c.birdSize > cx - c.trunkW / 2 and bx < cx + c.trunkW / 2
+        local bottom = (g.y - half) < lo and (onTrunk or (g.y + half) > lo - c.crownH)
+        local top = (g.y + half) > hi and (onTrunk or (g.y - half) < hi + c.crownH)
+        return bottom or top
+    end
+    return (g.y - half) < lo or (g.y + half) > hi
 end
 
 -- One fixed step. Returns true when the bird passed a pipe in this step.
