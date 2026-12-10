@@ -106,6 +106,8 @@ function methods:GetFrameLevel() return rawget(self, "level") or 1 end
 function methods:SetFrameLevel(l) self.level = l end
 function methods:SetSize(w, h) self.w, self.h = w, h end
 function methods:SetPitch(p) self.pitch = p end
+function methods:SetShown(on) if on then self:Show() else self:Hide() end end
+function methods:CreateMaskTexture() return New("Texture", nil, self) end
 function methods:StopMovingOrSizing()
     self.points = { { "TOPLEFT", nil, "TOPLEFT", 120, -80 } }
 end
@@ -232,6 +234,12 @@ local shownTrees = 0
 for _, sc in ipairs(scenes) do if sc.on then shownTrees = shownTrees + 1 end end
 check(shownTrees > 0 and shownTrees <= 16, ("%d tree frames show"):format(shownTrees))
 check(#displays == 1, "the bird model is set one time, not at each run")
+Slash("boxes")
+check(Printed("Hit shapes: shown") and scenes[1].box, "/ff boxes shows the hit shapes")
+Slash("play")
+frame:GetScript("OnUpdate")(frame, 1 / 60)
+Slash("boxes")
+check(Printed("Hit shapes: hidden") and not scenes[1].box:IsShown(), "/ff boxes again hides them")
 local best = math.max(ended[1].score, ended[2].score)
 check(UpdraftDB.practiceBest == best, "practice best is saved")
 

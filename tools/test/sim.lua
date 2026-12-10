@@ -89,7 +89,8 @@ end
 
 -- 7. Tree hit shape (ticket #19): round corners at the gap end, bird = circle.
 check(Sim.COURSE_VERSION == 2, "course version is 2 (tree hit shape)")
-check(c.treeShrink == 0.9 and c.treeRound == 1 and c.treeAspect > 0, "tree hit constants are set")
+check(c.treeAspect == 0.99 and c.treeCrown == 0.55 and c.treeCrownW == 0.84 and c.treeTrunk == 0.14,
+    "tree hit constants are set")
 local t = Sim.New(5)
 local p = { wx = 1000, gapY = 140, passed = false }
 p.halfW = Sim.TreeHalfWidth(t, p.gapY)
@@ -99,12 +100,16 @@ local function At(dx, y) -- bird center at tree center + dx, height y
     return Sim.Hit(t, p)
 end
 local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
-local w = lo * c.treeAspect * c.treeShrink -- bottom tree hit width
+local cw, ch, R, tw = Sim.TreeShape(c, lo) -- bottom tree
+local r = c.birdSize / 2
 check(not At(0, p.gapY), "the gap center does not hit")
-check(At(0, lo - 5) and At(0, hi + 5), "the middle of a tree hits")
-check(At(0, lo + c.birdSize / 2 - 1), "the bird circle touches the tree tip")
-check(not At(w / 2 - 2, lo), "the round corner at the tip does not hit (Joao: no invisible corners)")
-check(At(w / 2 - 2, lo / 4), "the side of the tree under the round part hits")
+check(At(0, lo - 5) and At(0, hi + 5), "the middle of a crown hits")
+check(At(0, lo + r - 1) and not At(0, lo + r + 1), "the bird circle touches the crown top")
+check(At(cw / 2 - R, lo - ch / 2) and not At(cw / 2 + r + 1, lo - ch / 2), "the crown side hits, beside it does not")
+local k = (R + r) * 0.75 -- diagonal from the corner circle center: 1.06 x (R + r)
+check(not At(cw / 2 - R + k, lo - R + k), "the round crown corner does not hit")
+check(At(0, (lo - ch) / 2), "the trunk hits")
+check(not At(tw / 2 + r + 2, (lo - ch) / 2), "beside the trunk, under the crown, does not hit")
 check(not At(p.halfW + c.birdSize, 20), "beside the tree does not hit")
 check(Sim.PassX(t, p) >= p.wx + c.pipeW, "the score point is not before the old pipe end")
 

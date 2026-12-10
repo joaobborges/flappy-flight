@@ -18,11 +18,13 @@ Sim.COURSE = {
     spacing = 160, gap = 105, margin = 30,
     birdX = 70, birdSize = 22, pipeW = 46, firstPipe = 320,
     -- Tree obstacles (ticket #19, variant D). A tree keeps the shape of the model:
-    -- width = height x treeAspect. The hit shape is treeShrink of that width, with round
-    -- corners at the gap end (radius = treeRound x half width). The bird is a circle.
-    -- treeAspect is a constant (not read from the model), so all clients get the same
-    -- course. Joao measured 0.990 in game (2026-12-10, /ff debug).
-    treeAspect = 0.99, treeShrink = 0.9, treeRound = 1,
+    -- width = height x treeAspect. treeAspect is a constant (not read from the model),
+    -- so all clients get the same course. Joao measured 0.990 in game (/ff debug).
+    -- Hit shape = the visible tree (measured on Joao's screenshot, 2026-12-10):
+    -- a crown (a pill shape: treeCrownW of the tree width, treeCrown of the tree height,
+    -- at the gap end) and a trunk (treeTrunk of the tree width) from the crown to the
+    -- ground or the top. The bird is a circle. /ff boxes shows the shape in game.
+    treeAspect = 0.99, treeCrown = 0.55, treeCrownW = 0.84, treeTrunk = 0.14,
 }
 
 -- Course version (ticket #9). Increase it each time Sim.COURSE, the field size or the
@@ -119,16 +121,28 @@ end
 
 -- Hit test of one tree (ticket #19). h: tree height. tipY: Y of the tree end at the
 -- gap. dir: 1 = bottom tree (tip at the top), -1 = top tree (tip at the bottom).
--- The shape is a box treeShrink as wide as the tree, with round corners at the tip.
--- by, r: bird center Y and radius. dx0: bird center X - tree center X.
+-- dx0: bird center X - tree center X. by, r: bird center Y and radius.
+function Sim.TreeShape(c, h)
+    local w = h * c.treeAspect
+    local cw, ch = w * c.treeCrownW, h * c.treeCrown
+    local R = math.min(cw, ch) / 2
+    return cw, ch, R, w * c.treeTrunk
+end
+
 local function TreeHit(c, h, tipY, dir, dx0, by, r)
     if h <= 0 then return false end
-    local w = h * c.treeAspect * c.treeShrink
-    local R = w / 2 * c.treeRound
-    local dx = math.max(0, math.abs(dx0) - (w / 2 - R))
-    local core = tipY - dir * R
-    local dy = math.max(0, dir * (by - core))
-    return dx * dx + dy * dy < (R + r) * (R + r)
+    local cw, ch, R, tw = Sim.TreeShape(c, h)
+    -- Crown: a pill shape. Its center line is horizontal, cw - 2R long.
+    local cy = tipY - dir * ch / 2
+    local dx = math.max(0, math.abs(dx0) - (cw / 2 - R))
+    local dy = math.max(0, math.abs(by - cy) - (ch / 2 - R))
+    if dx * dx + dy * dy < (R + r) * (R + r) then return true end
+    -- Trunk: a box from the crown to the base of the tree.
+    local y1, y2 = tipY - dir * h, tipY - dir * ch
+    if y1 > y2 then y1, y2 = y2, y1 end
+    local ex = math.max(0, math.abs(dx0) - tw / 2)
+    local ey = math.max(0, y1 - by, by - y2)
+    return ex * ex + ey * ey < r * r
 end
 
 local function Hit(g, p)

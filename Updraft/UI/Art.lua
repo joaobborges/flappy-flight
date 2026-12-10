@@ -23,6 +23,8 @@ local PITCH_UP, PITCH_DOWN = math.rad(25), math.rad(40) -- ticket #22: tilt with
 local PITCH_SCALE = 700   -- vertical speed (px/s) for 1 radian of tilt
 
 local field, sky, clouds, bird, textLayer
+local birdBox = false
+local showBoxes = false -- /ff boxes: show the hit shapes (debug)
 local scenes = {}
 local cloudOffset, lastState = 0, nil
 
@@ -72,17 +74,83 @@ local function NewScene(i)
     sc.actor:SetUseCenterForOrigin(true, true, true)
     sc.actor:SetModelByFileID(TREE_FILE) -- one time only
     sc.upsideDown = (i % 2 == 0)
-    sc.on = false
+    sc.on, sc.box = false, false
     sc:Hide()
     return sc
 end
 
--- Place one tree frame. x: tree center on the field. y: bottom. h: height.
-local function Place(sc, x, y, h, w)
+------------------------------------------------------------------------ hit shapes
+-- /ff boxes: red shapes = Sim.TreeShape. Made the first time the command runs, never in
+-- the game loop when the command is off.
+local function Part(box, round)
+    local t = box:CreateTexture(nil, "OVERLAY")
+    t:SetColorTexture(1, 0, 0, 0.35)
+    if round then
+        local m = box:CreateMaskTexture()
+        m:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE",
+            "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(t)
+        t:AddMaskTexture(m)
+    end
+    return t
+end
+
+local function NewBox()
+    local box = CreateFrame("Frame", nil, field)
+    box:SetAllPoints()
+    box:SetFrameLevel(field:GetFrameLevel() + 6)
+    box.parts = { Part(box), Part(box), Part(box), Part(box, true), Part(box, true),
+        Part(box, true), Part(box, true) }
+    return box
+end
+
+local function R(t, x, y, w, h)
+    t:ClearAllPoints()
+    t:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", x, y)
+    t:SetSize(math.max(1, w), math.max(1, h))
+end
+
+-- Draw the shape of one tree. x: center. y: bottom of the frame. h: height. dir: 1 = bottom tree.
+local function DrawShape(box, x, y, h, dir)
+    local cw, ch, Rr, tw = Sim.TreeShape(Sim.COURSE, h)
+    local tip = dir == 1 and y + h or y
+    local c1 = dir == 1 and tip - ch or tip -- crown bottom
+    local p = box.parts
+    R(p[1], x - cw / 2 + Rr, c1, cw - 2 * Rr, ch)
+    R(p[2], x - cw / 2, c1 + Rr, cw, ch - 2 * Rr)
+    local t1 = dir == 1 and y or c1 + ch
+    R(p[3], x - tw / 2, t1, tw, h - ch)
+    R(p[4], x - cw / 2, c1, 2 * Rr, 2 * Rr)
+    R(p[5], x + cw / 2 - 2 * Rr, c1, 2 * Rr, 2 * Rr)
+    R(p[6], x - cw / 2, c1 + ch - 2 * Rr, 2 * Rr, 2 * Rr)
+    R(p[7], x + cw / 2 - 2 * Rr, c1 + ch - 2 * Rr, 2 * Rr, 2 * Rr)
+    box:Show()
+end
+
+function Art.ToggleBoxes()
+    showBoxes = not showBoxes
+    for _, sc in ipairs(scenes) do
+        if showBoxes and not sc.box then sc.box = NewBox() end
+        if sc.box then sc.box:Hide() end
+    end
+    if showBoxes and not birdBox then
+        birdBox = CreateFrame("Frame", nil, field)
+        birdBox:SetFrameLevel(field:GetFrameLevel() + 6)
+        birdBox.dot = Part(birdBox, true)
+        birdBox.dot:SetAllPoints()
+    end
+    if birdBox then birdBox:SetShown(showBoxes) end
+    return showBoxes
+end
+
+-- Place one tree frame. x: tree center on the field. y: bottom. h: height. dir: 1 = bottom tree.
+local function Place(sc, x, y, h, w, dir)
     if h < 4 then
         if sc.on then sc:Hide(); sc.on = false end
+        if sc.box then sc.box:Hide() end
         return
     end
+    if showBoxes then DrawShape(sc.box, x, y, h, dir) end
     sc:ClearAllPoints()
     sc:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", x - w / 2, y)
     sc:SetSize(w, h)
@@ -91,6 +159,7 @@ end
 
 local function HideTree(sc)
     if sc.on then sc:Hide(); sc.on = false end
+    if sc.box then sc.box:Hide() end
 end
 
 local function UpdateTrees(g, scroll)
@@ -101,8 +170,8 @@ local function UpdateTrees(g, scroll)
         local x = p and (Sim.CenterX(g, p) - scroll)
         if p and x - p.halfW < FW and x + p.halfW > 0 then
             local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
-            Place(bot, x, 0, lo, lo * c.treeAspect)
-            Place(top, x, hi, FH - hi, (FH - hi) * c.treeAspect)
+            Place(bot, x, 0, lo, lo * c.treeAspect, 1)
+            Place(top, x, hi, FH - hi, (FH - hi) * c.treeAspect, -1)
         else
             HideTree(bot)
             HideTree(top)
@@ -171,6 +240,11 @@ function Art.Update(g, y, scroll, elapsed)
     local c = g.c
     bird:ClearAllPoints()
     bird:SetPoint("CENTER", field, "BOTTOMLEFT", c.birdX + c.birdSize / 2, y)
+    if showBoxes then
+        birdBox:ClearAllPoints()
+        birdBox:SetPoint("CENTER", field, "BOTTOMLEFT", c.birdX + c.birdSize / 2, y)
+        birdBox:SetSize(c.birdSize, c.birdSize)
+    end
     if g.state ~= lastState then
         lastState = g.state
         Animate(g.state == "dead" and ANIM_DEATH or FlyAnim(bird))
@@ -191,3 +265,8 @@ end
 -- For the tests.
 function Art.Scenes() return scenes end
 function Art.Bird() return bird end
+
+ns.Command("boxes", function()
+    if not field then ns.Window.Ensure() end
+    ns.Print("Hit shapes: %s", Art.ToggleBoxes() and "shown" or "hidden")
+end, "show or hide the hit shapes of the trees and the bird (test)")
