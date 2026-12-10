@@ -1,4 +1,4 @@
--- Flappy Flight: add-on start, saved data, events, callbacks and the /ff command.
+-- Updraft: add-on start, saved data, events, callbacks and the /ff command.
 -- Rules (docs/plan.md): one global table for saved data, all other names are local,
 -- no work when you do not play.
 
@@ -25,7 +25,7 @@ ns.DEFAULTS = {
 
 function ns.Print(msg, ...)
     if select("#", ...) > 0 then msg = msg:format(...) end
-    print(("|cff66ccffFlappy Flight|r %s"):format(msg))
+    print(("|cff66ccffUpdraft|r %s"):format(msg))
 end
 
 -- One event frame for the add-on. Modules add handlers with ns.On(event, fn).
@@ -76,8 +76,9 @@ local function Help()
     end
 end
 
-SLASH_FLAPPYFLIGHT1 = "/ff"
-SlashCmdList.FLAPPYFLIGHT = function(msg)
+SLASH_UPDRAFT1 = "/ff"
+SLASH_UPDRAFT2 = "/updraft" -- long command, if another add-on also uses /ff (ticket #18)
+SlashCmdList.UPDRAFT = function(msg)
     msg = strtrim(msg or ""):lower()
     local name, rest = msg:match("^(%S+)%s*(.-)$")
     local c = name and commands[name]
@@ -86,7 +87,7 @@ end
 
 -- Saved data. ns.db is ready before "Ready" fires.
 local function LoadDB()
-    local db = FlappyFlightDB
+    local db = UpdraftDB
     if type(db) ~= "table" or (db.version or 0) > DB_VERSION then db = {} end
     db.version = DB_VERSION
     db.settings = type(db.settings) == "table" and db.settings or {}
@@ -97,16 +98,16 @@ local function LoadDB()
     db.guilds = Table(db.guilds)           -- [guildKey][routeKey][player] = record (plan 5.7)
     db.flightTimes = Table(db.flightTimes) -- [routeKey] = longest measured seconds (ticket #9)
     db.routeNames = Table(db.routeNames)   -- [routeKey] = "Source > Destination" (local names)
-    FlappyFlightDB = db
+    UpdraftDB = db
     ns.db = db
 
     -- Character data: own bests and the current flight (ticket #4: /reload in a flight).
-    local char = FlappyFlightCharDB
+    local char = UpdraftCharDB
     if type(char) ~= "table" or (char.version or 0) > DB_VERSION then char = {} end
     char.version = DB_VERSION
     char.bests = Table(char.bests)         -- [routeKey] = { score, ts, cv }
     if type(char.flight) ~= "table" then char.flight = nil end
-    FlappyFlightCharDB = char
+    UpdraftCharDB = char
     ns.char = char
 end
 

@@ -161,26 +161,26 @@ local function Load()
     frames = { UIParent }
     timers = {}
     UISpecialFrames = {}
-    for line in io.lines("FlappyFlight/FlappyFlight.toc") do
+    for line in io.lines("Updraft/Updraft.toc") do
         if line ~= "" and not line:find("^#") then
-            assert(loadfile("FlappyFlight/" .. line:gsub("\\", "/")))("FlappyFlight", ns)
+            assert(loadfile("Updraft/" .. line:gsub("\\", "/")))("Updraft", ns)
         end
     end
-    Event("ADDON_LOADED", "FlappyFlight")
+    Event("ADDON_LOADED", "Updraft")
     Event("PLAYER_ENTERING_WORLD", true, false)
 end
-local function Slash(msg) SlashCmdList.FLAPPYFLIGHT(msg) end
-local function Msg(text, sender) Event("CHAT_MSG_ADDON", "FlappyFlight", text, "GUILD", sender) end
+local function Slash(msg) SlashCmdList.UPDRAFT(msg) end
+local function Msg(text, sender) Event("CHAT_MSG_ADDON", "Updraft", text, "GUILD", sender) end
 
 Load()
 local Scores, Sync, Board, Window = ns.Scores, ns.Sync, ns.Board, ns.Window
 local CV = ns.Sim.COURSE_VERSION
 
 -- ---------------------------------------------------------------- share prompt (ticket #12)
-check(FlappyFlightDB.settings.share == nil, "share scores has no default")
-check(C_ChatInfo.prefix == "FlappyFlight", "the addon message prefix is registered")
+check(UpdraftDB.settings.share == nil, "share scores has no default")
+check(C_ChatInfo.prefix == "Updraft", "the addon message prefix is registered")
 Advance(60)
-check(popups[1] == "FLAPPYFLIGHT_SHARE", "a Yes/No window asks at the first login")
+check(popups[1] == "UPDRAFT_SHARE", "a Yes/No window asks at the first login")
 check(#sent == 0, "nothing is sent before the answer")
 
 -- ---------------------------------------------------------------- flight (ticket #4)
@@ -191,8 +191,8 @@ onTaxi = true
 Event("PLAYER_CONTROL_LOST")
 local f = ns.Flight.Current()
 check(f and f.route == "4-2", "PLAYER_CONTROL_LOST starts the flight with route key 4-2")
-check(FlappyFlightDB.routeNames["4-2"] == "Sentinel Hill > Stormwind", "the route name is saved")
-check(FlappyFlightCharDB.flight and FlappyFlightCharDB.flight.route == "4-2", "the current flight is saved")
+check(UpdraftDB.routeNames["4-2"] == "Sentinel Hill > Stormwind", "the route name is saved")
+check(UpdraftCharDB.flight and UpdraftCharDB.flight.route == "4-2", "the current flight is saved")
 check(Window.IsShown() and Window.Route() == "4-2", "the game opens at takeoff in route mode")
 check(Window.Game().seed == ns.Sim.RouteSeed("4-2"), "the route key gives the course seed")
 check(Board.IsShown(), "the leaderboard side panel opens with the game")
@@ -214,8 +214,8 @@ check(ns.Flight.State() == "flying", "control back while UnitOnTaxi is true: sti
 onTaxi = false
 Advance(0.5)
 check(ns.Flight.State() == "idle", "UnitOnTaxi false in 2 s: the flight ended")
-check(FlappyFlightDB.flightTimes["4-2"] == 82, "the flight time is measured (82 s)")
-check(FlappyFlightCharDB.flight == nil, "the saved flight is cleared at the landing")
+check(UpdraftDB.flightTimes["4-2"] == 82, "the flight time is measured (82 s)")
+check(UpdraftCharDB.flight == nil, "the saved flight is cleared at the landing")
 check(Window.IsShown() and Window.Game().state ~= "play", "the run stops at the landing")
 Advance(6)
 check(not Window.IsShown() and not Board.IsShown(), "the window and the panel close after the landing")
@@ -235,7 +235,7 @@ Advance(5)
 onTaxi = false
 Advance(0.5)
 check(ns.Flight.State() == "idle", "the poll ends the flight when the event does not come")
-check(FlappyFlightDB.flightTimes["4-2"] == 82, "a 6 s flight is not measured; the longest time stays")
+check(UpdraftDB.flightTimes["4-2"] == 82, "a 6 s flight is not measured; the longest time stays")
 Advance(6)
 
 -- Unknown nodeID: practice mode.
@@ -260,19 +260,19 @@ check(Window.IsShown() and Window.Route() == "4-2", "after /reload the game open
 Advance(300)
 onTaxi = false
 Event("PLAYER_CONTROL_GAINED")
-check(FlappyFlightDB.flightTimes["4-2"] == 82, "a restored flight is not measured")
+check(UpdraftDB.flightTimes["4-2"] == 82, "a restored flight is not measured")
 Advance(6)
 
 -- Logout on the ground after a flight: nothing to restore.
-FlappyFlightCharDB.flight = { route = "4-2", startedAt = clock }
+UpdraftCharDB.flight = { route = "4-2", startedAt = clock }
 Load()
 Scores, Sync, Board, Window = ns.Scores, ns.Sync, ns.Board, ns.Window
-check(ns.Flight.Current() == nil and FlappyFlightCharDB.flight == nil, "not on a taxi: the old flight is cleared")
+check(ns.Flight.Current() == nil and UpdraftCharDB.flight == nil, "not on a taxi: the old flight is cleared")
 
 -- ---------------------------------------------------------------- share on (ticket #12)
 sent = {}
 Slash("share on")
-check(FlappyFlightDB.settings.share == true, "/ff share on")
+check(UpdraftDB.settings.share == true, "/ff share on")
 Advance(5)
 check(Sent("^H|1|dev$") == 1, "turning sharing on sends Hello")
 check(Sent("^B|1|" .. CV .. "|MAGE|4%-2,7," .. clock .. "$") == 1, "turning sharing on sends all old bests in one Batch")
@@ -335,11 +335,11 @@ Msg(("R|1|%d|4-2|81|%d|WARRIOR"):format(CV, clock), "Cheat-Realm")
 local seen = false
 for _, r in ipairs(Scores.Rows("4-2")) do if r.name == "Cheat" then seen = true end end
 check(not seen and g["4-2"]["Cheat-Realm"], "a record above the limit (82 s: 80) is kept but hidden")
-FlappyFlightDB.flightTimes["4-2"] = nil
+UpdraftDB.flightTimes["4-2"] = nil
 seen = false
 for _, r in ipairs(Scores.Rows("4-2")) do if r.name == "Cheat" then seen = true end end
 check(seen, "the hidden record shows when the limit changes")
-FlappyFlightDB.flightTimes["4-2"] = 82
+UpdraftDB.flightTimes["4-2"] = 82
 check(Scores.Limit("2-4") == ns.Sim.Limit(82), "the reverse route uses the measured time")
 
 -- Roster: offline grey, clean-up of players who left.
@@ -392,12 +392,12 @@ check(not Board.IsShown(), "/ff board again hides the panel")
 Slash("play")
 check(Board.IsShown(), "/ff play opens the game and the panel")
 Board.Close(true)
-check(FlappyFlightDB.settings.board == false, "the close button is remembered")
+check(UpdraftDB.settings.board == false, "the close button is remembered")
 Window.Close()
 Slash("play")
 check(not Board.IsShown(), "the next game opens without the panel")
 ns.Fire("BoardToggled")
-check(Board.IsShown() and FlappyFlightDB.settings.board == true, "the Leaderboard button opens it again")
+check(Board.IsShown() and UpdraftDB.settings.board == true, "the Leaderboard button opens it again")
 Window.Close()
 check(not Board.IsShown(), "the panel closes with the game window")
 
@@ -430,7 +430,7 @@ ChatThrottleLib = { SendAddonMessage = function(_, prio, prefix, text, chan, _, 
     cb(nil, #ctlCalls > 1) -- the first send fails
 end }
 Sync.Send("R|1|test")
-check(#ctlCalls == 1 and ctlCalls[1].chan == "GUILD" and ctlCalls[1].prefix == "FlappyFlight",
+check(#ctlCalls == 1 and ctlCalls[1].chan == "GUILD" and ctlCalls[1].prefix == "Updraft",
     "ChatThrottleLib sends to GUILD")
 Advance(31)
 check(#ctlCalls == 2 and ctlCalls[2].text == "R|1|test", "a lost message is sent again")
@@ -438,7 +438,7 @@ ChatThrottleLib = nil
 
 -- Reset my scores.
 Slash("resetscores yes")
-check(next(FlappyFlightCharDB.bests) == nil, "/ff resetscores yes deletes own scores")
+check(next(UpdraftCharDB.bests) == nil, "/ff resetscores yes deletes own scores")
 
 -- Not in a guild: send nothing.
 inGuild = false

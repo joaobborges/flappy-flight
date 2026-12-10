@@ -1,8 +1,12 @@
-# Flappy Flight
+# Updraft
 
-Glossary for the Flappy Flight add-on (WoW: Forever).
+Glossary for the Updraft add-on (WoW: Forever).
 
 ## Terms
+
+**Updraft**: The name of the add-on: a flap game for flight paths, with a guild leaderboard for each route. Folder `Updraft`, commands `/ff` and `/updraft`, sync prefix `Updraft` (ticket #18).
+
+**Flappy Flight**: Former working name. Do not use it. The spike and prototype add-ons (FlappyFlightSpike, FlappyFlightFeel) keep it because they are test add-ons only.
 
 **Route**: One flight path from a source flight master to a destination. A route has a direction: A to B and B to A are two routes.
 

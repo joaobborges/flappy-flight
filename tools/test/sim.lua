@@ -4,7 +4,7 @@
 -- and lets a simple bot play at 30 and 144 FPS.
 
 local ns = {}
-assert(loadfile("FlappyFlight/Game/Sim.lua"))("FlappyFlight", ns)
+assert(loadfile("Updraft/Game/Sim.lua"))("Updraft", ns)
 local Sim = ns.Sim
 local fails = 0
 local function check(ok, msg)

@@ -118,7 +118,7 @@ local function MakeRow(parent, y)
 end
 
 local function Build()
-    frame = CreateFrame("Frame", "FlappyFlightBoard", UIParent,
+    frame = CreateFrame("Frame", "UpdraftBoard", UIParent,
         BackdropTemplateMixin and "BackdropTemplate" or nil)
     frame:SetSize(PW, PH)
     frame:SetFrameStrata("DIALOG")
@@ -132,7 +132,7 @@ local function Build()
             insets = { left = 4, right = 4, top = 4, bottom = 4 },
         })
     end
-    tinsert(UISpecialFrames, "FlappyFlightBoard")
+    tinsert(UISpecialFrames, "UpdraftBoard")
 
     titleText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     titleText:SetPoint("TOPLEFT", 14, -10)

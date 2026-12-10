@@ -1,10 +1,10 @@
 ## Interface: 16001
-## Title: Flappy Flight
-## Notes: A Flappy Bird style game for flight paths, with a guild leaderboard for each route.
+## Title: Updraft
+## Notes: A flap game for flight paths, with a guild leaderboard for each route.
 ## Author: joaobborges
 ## Version: @project-version@
-## SavedVariables: FlappyFlightDB
-## SavedVariablesPerCharacter: FlappyFlightCharDB
+## SavedVariables: UpdraftDB
+## SavedVariablesPerCharacter: UpdraftCharDB
 
 # Phase 1 (Game), phase 2 (Flight link) and phase 3 (Guild sync and leaderboard panel).
 

@@ -1,9 +1,9 @@
 # BigWigs packager configuration (research ticket #7). The release workflow is phase 5.
-package-as: FlappyFlight
+package-as: Updraft
 
 # The add-on is in a subfolder of the repo.
 move-folders:
-  FlappyFlight/FlappyFlight: FlappyFlight
+  Updraft/Updraft: Updraft
 
 ignore:
   - docs

@@ -1,6 +1,6 @@
-# Flappy Flight
+# Updraft
 
-A World of Warcraft: Forever add-on. When you take a flight path, a window opens with a Flappy Bird style game. Each route has its own leaderboard. The leaderboard shows only guild members who use the add-on.
+A flap game for flight paths, with a guild leaderboard for each route. A World of Warcraft: Forever add-on. When you take a flight path, a window opens with a flap game. Each route has its own leaderboard. The leaderboard shows only guild members who use the add-on.
 
 Status: **build phases 2 and 3 (Flight link, Guild sync)**. The game opens at takeoff, each route has a fixed course and a guild leaderboard in a side panel. Polish (phase 4) and release (phase 5) are not done yet. The design is in [docs/plan.md](docs/plan.md). The decisions are in the closed GitHub issues; start at the issue with the label `wayfinder:map`.
 
@@ -9,9 +9,9 @@ License: MIT.
 ## Repo structure
 
 ```
-FlappyFlight/         the add-on folder (this goes in Interface/AddOns)
-  FlappyFlight.toc
-  Core/               start, events, saved data, /ff command, debug tools
+Updraft/              the add-on folder (this goes in Interface/AddOns)
+  Updraft.toc
+  Core/               start, events, saved data, /ff and /updraft commands, debug tools
   Game/               game simulation (pure Lua), scores, flight detection
   Sync/               guild messages
   UI/                 game window, leaderboard panel, share setting
@@ -27,8 +27,8 @@ CONTEXT.md            glossary
 
 1. Clone the repo.
 2. Make a symbolic link from the game to the add-on folder, so a `/reload` loads each change:
-   - macOS: `ln -s "$PWD/FlappyFlight" "/Applications/World of Warcraft/_forever_/Interface/AddOns/FlappyFlight"`
-   - Windows (no admin needed): `mklink /J "<WoW folder>\_forever_\Interface\AddOns\FlappyFlight" "%CD%\FlappyFlight"`
+   - macOS: `ln -s "$PWD/Updraft" "/Applications/World of Warcraft/_forever_/Interface/AddOns/Updraft"`
+   - Windows (no admin needed): `mklink /J "<WoW folder>\_forever_\Interface\AddOns\Updraft" "%CD%\Updraft"`
 3. Start the game. Type `/reload` after each code change.
 4. Before each commit, run from the repo root:
    - `luacheck .`
@@ -37,6 +37,8 @@ CONTEXT.md            glossary
    - `lua5.1 tools/test/link.lua`
 
 ## Commands
+
+All commands also work with `/updraft` in place of `/ff`.
 
 | Command | What it does |
 |---|---|
@@ -59,7 +61,7 @@ The add-on uses ChatThrottleLib when another loaded add-on has it. Otherwise it 
 
 ## Phase 2 and 3 test checklist (in game)
 
-1. Disable FlappyFlightFeel and FlappyFlightSpike. Log in. A window asks "Share your scores with your guild?". Click Yes.
+1. Delete the old `FlappyFlight` folder in `Interface/AddOns`. Disable FlappyFlightFeel and FlappyFlightSpike. Log in. A window asks "Share your scores with your guild?". Click Yes.
 2. Take a flight. The game opens at takeoff with the route name, and the leaderboard panel is on its right. Play some runs.
 3. Land. The run stops, a chat line shows your best, and the window closes after 5 s.
 4. Take the same flight again: the course is the same. `/reload` during the flight: the game opens again.

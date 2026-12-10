@@ -169,7 +169,7 @@ end
 
 ------------------------------------------------------------------------ build
 local function Build()
-    frame = CreateFrame("Frame", "FlappyFlightFrame", UIParent,
+    frame = CreateFrame("Frame", "UpdraftFrame", UIParent,
         BackdropTemplateMixin and "BackdropTemplate" or nil)
     frame:SetSize(W, H)
     frame:SetFrameStrata("DIALOG")
@@ -194,7 +194,7 @@ local function Build()
         })
     end
     -- Escape closes the window.
-    tinsert(UISpecialFrames, "FlappyFlightFrame")
+    tinsert(UISpecialFrames, "UpdraftFrame")
 
     titleText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     titleText:SetPoint("TOPLEFT", 14, -10)
