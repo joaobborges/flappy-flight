@@ -8,7 +8,7 @@
 -- On each switch, the chat shows the element, its ID and if it exists on Forever.
 --
 -- Commands:
---   /ff art              show the bar and the current choice
+--   /ffart (or /ff art)  show the bar and the current choice
 --   /ff art A|B|C        choose a full variant
 --   /ff art bird|pipes|sky|strip|result   next option for one element
 --   /ff art id <n>       try a creature display ID on the bird
@@ -537,7 +537,7 @@ ns.Listen("WindowOpened", function()
 end)
 
 ------------------------------------------------------------------------ command
-ns.Command("art", function(arg)
+local function ArtCommand(arg)
     if not bar then
         if not Window.IsShown() then Window.Open({ title = "Practice (art prototype)", practice = true }) end
         EnsureBar()
@@ -578,4 +578,8 @@ ns.Command("art", function(arg)
             FLAG_ATLAS[1], tostring(AtlasExists(FLAG_ATLAS[1])))
         P.UpdateBar()
     end
-end, "PROTOTYPE A|B|C|bird|pipes|sky|strip|result|id <n>|anim <n>|face <deg>|zoom <n>|dead")
+end
+ns.Command("art", ArtCommand, "PROTOTYPE A|B|C|bird|pipes|sky|strip|result|id <n>|anim <n>|face <deg>|zoom <n>|dead")
+-- Own slash command too: the old FlappyFlightFeel prototype also takes /ff.
+SLASH_FLAPPYFLIGHTART1 = "/ffart"
+SlashCmdList.FLAPPYFLIGHTART = ArtCommand
