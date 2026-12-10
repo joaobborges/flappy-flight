@@ -125,22 +125,23 @@ TaxiNodeGetType = function(i) return i == 1 and "CURRENT" or "REACHABLE" end
 -- ---------------------------------------------------------------- load in .toc order
 local ns = {}
 local function LoadToc()
-    for line in io.lines("FlappyFlight/FlappyFlight.toc") do
+    for line in io.lines("Updraft/Updraft.toc") do
         if line ~= "" and not line:find("^#") then
-            local path = "FlappyFlight/" .. line:gsub("\\", "/")
-            assert(loadfile(path))("FlappyFlight", ns)
+            local path = "Updraft/" .. line:gsub("\\", "/")
+            assert(loadfile(path))("Updraft", ns)
         end
     end
 end
 LoadToc()
 Event("ADDON_LOADED", "OtherAddon")
 check(ns.db == nil, "other ADDON_LOADED does nothing")
-Event("ADDON_LOADED", "FlappyFlight")
-check(type(FlappyFlightDB) == "table" and FlappyFlightDB.version == 1, "saved data is made")
-check(FlappyFlightDB.settings.spaceToFlap == true, "Space to flap is on by default")
+Event("ADDON_LOADED", "Updraft")
+check(type(UpdraftDB) == "table" and UpdraftDB.version == 1, "saved data is made")
+check(UpdraftDB.settings.spaceToFlap == true, "Space to flap is on by default")
 check(ns.version == "dev", "dev copy has version dev")
 
-local function Slash(msg) SlashCmdList.FLAPPYFLIGHT(msg) end
+local function Slash(msg) SlashCmdList.UPDRAFT(msg) end
+check(SLASH_UPDRAFT1 == "/ff" and SLASH_UPDRAFT2 == "/updraft", "the commands are /ff and /updraft (ticket #18)")
 
 -- ---------------------------------------------------------------- nothing before /ff play
 check(ns.Window.Frame() == nil, "no window before /ff play (no CPU, no memory)")
@@ -155,7 +156,7 @@ check(frame:GetScript("OnUpdate") ~= nil, "game loop runs while the window shows
 check(frame.keyboard == true and frame.propagate == true, "keyboard on, all keys go to the game")
 local p = frame.points[1]
 check(p and p[1] == "CENTER" and p[4] == 0 and p[5] == 0, "window is in the center of the screen")
-check(UISpecialFrames[1] == "FlappyFlightFrame", "Escape closes the window")
+check(UISpecialFrames[1] == "UpdraftFrame", "Escape closes the window")
 check(ns.Window.Game().state == "ready", "run waits for the first flap")
 
 -- Run the loop like the client: OnUpdate with the frame time. A bot clicks.
@@ -190,7 +191,7 @@ for _, fps in ipairs({ 30, 144 }) do
 end
 check(#ended == 2 and ended[1].practice, "RunEnded fires once for each run, as practice")
 local best = math.max(ended[1].score, ended[2].score)
-check(FlappyFlightDB.practiceBest == best, "practice best is saved")
+check(UpdraftDB.practiceBest == best, "practice best is saved")
 
 -- A long frame (hitch) runs at most 0.25 s of steps.
 Slash("play")
@@ -235,7 +236,7 @@ check(frame.keyboard == false, "after combat the setting is applied")
 onKeyDown(frame, "SPACE")
 check(frame.propagate == true, "Space to flap off: Space goes to the game")
 Slash("space on")
-check(frame.keyboard == true and FlappyFlightDB.settings.spaceToFlap, "/ff space on")
+check(frame.keyboard == true and UpdraftDB.settings.spaceToFlap, "/ff space on")
 
 -- ---------------------------------------------------------------- hide and position
 frame:Hide()
@@ -245,10 +246,10 @@ shift = true
 frame:GetScript("OnDragStart")(frame)
 frame:GetScript("OnDragStop")(frame)
 shift = false
-local pos = FlappyFlightDB.settings.pos
+local pos = UpdraftDB.settings.pos
 check(pos and pos[1] == "TOPLEFT" and pos[2] == 120, "shift-drag saves the position")
 Slash("reset")
-check(FlappyFlightDB.settings.pos == nil and frame.points[1][1] == "CENTER", "/ff reset centers the window")
+check(UpdraftDB.settings.pos == nil and frame.points[1][1] == "CENTER", "/ff reset centers the window")
 
 -- Landing: Stop ends the run with its score.
 Slash("play")
@@ -273,22 +274,22 @@ CallHook("TakeTaxiNode", 2)
 check(#printed == before, "debug off: the hook logs nothing")
 
 -- ---------------------------------------------------------------- /reload
-local saved = FlappyFlightDB
+local saved = UpdraftDB
 frames = {}
 UISpecialFrames = {}
 ns = {}
-FlappyFlightDB = saved
+UpdraftDB = saved
 LoadToc()
-Event("ADDON_LOADED", "FlappyFlight")
-check(FlappyFlightDB.practiceBest == best and FlappyFlightDB.settings.spaceToFlap, "saved data stays after /reload")
+Event("ADDON_LOADED", "Updraft")
+check(UpdraftDB.practiceBest == best and UpdraftDB.settings.spaceToFlap, "saved data stays after /reload")
 
 -- Bad saved data is replaced.
-FlappyFlightDB = "bad"
+UpdraftDB = "bad"
 frames = {}
 ns = {}
 LoadToc()
-Event("ADDON_LOADED", "FlappyFlight")
-check(type(FlappyFlightDB) == "table" and FlappyFlightDB.practiceBest == 0, "bad saved data is replaced")
+Event("ADDON_LOADED", "Updraft")
+check(type(UpdraftDB) == "table" and UpdraftDB.practiceBest == 0, "bad saved data is replaced")
 
 rawprint(fails == 0 and "all checks passed\n" or (fails .. " checks failed\n"))
 os.exit(fails == 0 and 0 or 1)

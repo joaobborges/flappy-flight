@@ -1,4 +1,4 @@
--- luacheck configuration for Flappy Flight (same rules as Forever BiS).
+-- luacheck configuration for Updraft (same rules as Forever BiS).
 std = "lua51"
 max_line_length = false
 codes = true
@@ -9,10 +9,11 @@ ignore = {
 
 -- Globals that the add-on writes.
 globals = {
-    "FlappyFlightDB",
-    "FlappyFlightCharDB",
+    "UpdraftDB",
+    "UpdraftCharDB",
     "StaticPopupDialogs",
-    "SLASH_FLAPPYFLIGHT1",
+    "SLASH_UPDRAFT1",
+    "SLASH_UPDRAFT2",
     "SlashCmdList",
     "UISpecialFrames",
 }

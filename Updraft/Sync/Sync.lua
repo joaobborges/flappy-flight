@@ -1,7 +1,7 @@
 -- Guild sync (phase 3, option A): each client sends only its own records.
 -- Plan 5.8, with the changes from ticket #9 (course version) and ticket #12 (share scores).
 --
--- Messages (prefix "FlappyFlight", channel GUILD, protocol version 1):
+-- Messages (prefix "Updraft", channel GUILD, protocol version 1):
 --   R|1|<cv>|<route>|<score>|<ts>|<class>        new personal best
 --   B|1|<cv>|<class>|<route>,<score>,<ts>;...    all own bests (255 bytes for each message)
 --   H|1|<addonVersion>                           hello after login
@@ -16,7 +16,7 @@ local Sim, Scores = ns.Sim, ns.Scores
 local Sync = {}
 ns.Sync = Sync
 
-Sync.PREFIX = "FlappyFlight"
+Sync.PREFIX = "Updraft"
 Sync.PROTOCOL = "1"
 local MAX_LEN = 255
 local MAX_SCORE = 100000
@@ -65,7 +65,7 @@ function Send(text, tries)
     local ctl = ChatThrottleLib
     if ctl and ctl.SendAddonMessage then
         -- ChatThrottleLib drops some failed sends: use the callback and try again (ticket #6).
-        ctl:SendAddonMessage("NORMAL", Sync.PREFIX, text, "GUILD", nil, "FlappyFlight",
+        ctl:SendAddonMessage("NORMAL", Sync.PREFIX, text, "GUILD", nil, "Updraft",
             function(_, didSend)
                 if didSend == false then Retry(text, tries) end
             end)

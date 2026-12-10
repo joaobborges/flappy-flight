@@ -16,8 +16,8 @@ function Share.Set(on)
     ns.Print("Share scores with your guild: %s", s.share and "on" or "off")
 end
 
-StaticPopupDialogs.FLAPPYFLIGHT_SHARE = {
-    text = "Flappy Flight\n\nShare your scores with your guild?\n\n"
+StaticPopupDialogs.UPDRAFT_SHARE = {
+    text = "Updraft\n\nShare your scores with your guild?\n\n"
         .. "You see the guild scores also when you do not share. "
         .. "You can change this later with /ff share.",
     button1 = YES or "Yes",
@@ -39,7 +39,7 @@ ns.On("PLAYER_ENTERING_WORLD", function()
     if asked or ns.db.settings.share ~= nil then return end
     asked = true
     ns.After(ASK_DELAY, function()
-        if ns.db.settings.share == nil then StaticPopup_Show("FLAPPYFLIGHT_SHARE") end
+        if ns.db.settings.share == nil then StaticPopup_Show("UPDRAFT_SHARE") end
     end)
 end)
 

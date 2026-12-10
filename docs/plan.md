@@ -1,11 +1,11 @@
-# Flappy Flight: add-on plan
+# Updraft: add-on plan
 
 Status: decisions made (3 question rounds with Joao). Date: 2026-12-09.
-Working name: "Flappy Flight" (placeholder, change it when you want).
+Name: "Updraft" (ticket #18). "Flappy Flight" was the working name until 2026-12-10.
 
 ## 1. Summary
 
-Flappy Flight is a World of Warcraft add-on. When you take a flight path, a small portrait window opens with a Flappy Bird style game. Each route (for example Ironforge to Menethil Harbor) has its own leaderboard. The leaderboard shows only guild members who use the add-on.
+Updraft is a World of Warcraft add-on. When you take a flight path, a small portrait window opens with a flap game. Each route (for example Ironforge to Menethil Harbor) has its own leaderboard. The leaderboard shows only guild members who use the add-on.
 
 This document gives the research results, the recommended design, the build phases and the open decisions.
 
@@ -99,7 +99,7 @@ Decided with the UI prototype (ticket #25, 2026-12-10). Prototype: https://claud
 
 ```
 +---------------------------------------------+---------------+
-| Flappy Flight   Stormwind > Ironforge  1:12 X| Scores      < |
+| Updraft         Stormwind > Ironforge  1:12 X| Scores      < |
 |                     12                      | SW > IF       |
 |      ||          ||           ||            |  1 Thalendra 41|
 |  >o              ||   [Kazzik 29]           |  2 Brogan    36|
@@ -120,7 +120,7 @@ Decided with the UI prototype (ticket #25, 2026-12-10). Prototype: https://claud
 
 | File | Job |
 |---|---|
-| `FlappyFlight.toc` | Metadata, `## Interface: 16001`, `## SavedVariables: FlappyFlightDB`. |
+| `Updraft.toc` | Metadata, `## Interface: 16001`, `## SavedVariables: UpdraftDB`. |
 | `Core.lua` | Start-up, events, slash command `/ff`, settings. |
 | `Flight.lua` | Flight detection and route key. |
 | `Game.lua` | Game loop, physics, collisions, score. No WoW UI calls except textures. |
@@ -161,10 +161,10 @@ Use node IDs, not names. Names change with the client language, and a guild can 
 
 ### 5.7 Data model (SavedVariables)
 
-Account-wide (`FlappyFlightDB`):
+Account-wide (`UpdraftDB`):
 
 ```lua
-FlappyFlightDB = {
+UpdraftDB = {
   version = 1,
   settings = { spaceToFlap = true, autoOpen = true, alerts = true, board = true,
                share = nil, pos = {...} },  -- share: nil until the first-login answer
@@ -182,13 +182,13 @@ FlappyFlightDB = {
 }
 ```
 
-Each character (`FlappyFlightCharDB`): own bests `bests[routeKey] = { score, ts, cv }`, and the current flight `flight = { route, name, startedAt }` for a `/reload` in a flight (ticket #4).
+Each character (`UpdraftCharDB`): own bests `bests[routeKey] = { score, ts, cv }`, and the current flight `flight = { route, name, startedAt }` for a `/reload` in a flight (ticket #4).
 
 Clean-up: when the guild roster loads, remove records of players who are not in the guild.
 
 ### 5.8 Sync protocol (option A)
 
-Prefix: `FlappyFlight` (12 characters). Channel: `GUILD`. Messages go through ChatThrottleLib when a loaded add-on has it. Otherwise the add-on uses its own queue (1 message each second). A lost message is sent again after 30 s, 3 tries maximum (ticket #6).
+Prefix: `Updraft` (7 characters). Channel: `GUILD`. Messages go through ChatThrottleLib when a loaded add-on has it. Otherwise the add-on uses its own queue (1 message each second). A lost message is sent again after 30 s, 3 tries maximum (ticket #6).
 
 | Message | Format | When |
 |---|---|---|
@@ -247,7 +247,7 @@ Tools: VS Code with the Lua language server and the WoW API extension, BugSack a
 | D3 | Course | The same fixed course for each route. The route key is the seed. |
 | D4 | Score on landing | The run stops and the score counts. |
 | D5 | Sync depth | Option A: each client sends only its own records. Gossip can come later. |
-| D6 | Name and character | Gryphon for Alliance, wyvern for Horde. "Flappy Flight" is the working name. |
+| D6 | Name and character | Gryphon for Alliance, wyvern for Horde. The name is "Updraft" (ticket #18; "Flappy Flight" was the working name). |
 | D7 | Audience | Your guild first. Public release on CurseForge and Wago after some weeks of guild use. |
 | D8 | Attempts in one flight | One chance on each flight (changed 2026-12-10, ticket #25). No retry during a flight, because a retry takes flight time. Practice mode (`/ff play`) keeps retries. |
 | D9 | Flights with stops | Route key uses the first node and the last node only. |
@@ -262,7 +262,7 @@ Tools: VS Code with the Lua language server and the WoW API extension, BugSack a
 
 Changes to the design because of these decisions:
 
-- 5.7: add `flightTimes = { [routeKey] = seconds }` to `FlappyFlightDB` for the sanity limit (D11).
+- 5.7: add `flightTimes = { [routeKey] = seconds }` to `UpdraftDB` for the sanity limit (D11).
 - 5.9: add the setting "record alert on or off" (D14).
 - `UI/Window.lua`: in route mode, a crash ends the run for this flight (no "Click to try again"); show the result view (D8, D17). Practice mode keeps retries.
 - 5.8 receive rules: when an accepted record beats your own best on that route, show the alert (D14).
