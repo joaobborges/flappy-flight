@@ -21,8 +21,8 @@ Sim.COURSE = {
     -- width = height x treeAspect. The hit shape is treeShrink of that width, with round
     -- corners at the gap end (radius = treeRound x half width). The bird is a circle.
     -- treeAspect is a constant (not read from the model), so all clients get the same
-    -- course. /ff debug shows the aspect that the game measures on the model.
-    treeAspect = 0.8, treeShrink = 0.9, treeRound = 1,
+    -- course. Joao measured 0.990 in game (2026-12-10, /ff debug).
+    treeAspect = 0.99, treeShrink = 0.9, treeRound = 1,
 }
 
 -- Course version (ticket #9). Increase it each time Sim.COURSE, the field size or the
