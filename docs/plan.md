@@ -86,31 +86,35 @@ The flight time limits the score. Good players can all get the same maximum on a
 ### 5.1 Player flow
 
 1. You talk to the flight master and select a destination.
-2. The window opens with the route name and the top 5 guild scores for that route.
-3. Click or press Space to start. Each click is one flap.
-4. When you hit a pipe, the window shows your score, your best and your rank. Click to try again. You can try many times in one flight.
-5. When you land, the run stops. The score of the run counts. The window closes after a few seconds.
-6. A new personal best goes to the guild immediately.
+2. The game window opens with the route name. The score panel is attached on the right and is open by default.
+3. A countdown (3, 2, 1) starts. It shows "One chance on this flight", your best and the guild best for the route. Then the run starts. Click or press Space to flap.
+4. During the run, the guild race strip at the bottom of the field shows the best of each guild member on this route. A flag on a pipe shows where a member's best ended. When you pass a member's best, a short message shows it. Your row in the score panel moves live.
+5. You have one chance on each flight (D8). When you hit a pipe, the run ends and the score is saved. The field changes to the result view: your character portrait, the score of this run and the route best. There is no retry.
+6. When you land, the run stops (if it did not end before). The score of the run counts. The window closes after a few seconds.
+7. A new personal best goes to the guild immediately.
 
 ### 5.2 Window sketch
 
+Decided with the UI prototype (ticket #25, 2026-12-10). Prototype: https://claude.ai/artifact/C5DT4NJ6MC3t4cAAm3wDKs (artboard "B+ bottom strip, result: avatar and scores").
+
 ```
-+------------------------+
-| Ironforge > Menethil   |
-|                 12     |
-|      ||                |
-|      ||         ||     |
-|   >o            ||     |
-|      ||         ||     |
-|      ||                |
-|------------------------|
-| 1. Zelda        31     |
-| 2. You          27     |
-| 3. Porco        19     |
-+------------------------+
++---------------------------------------------+---------------+
+| Flappy Flight   Stormwind > Ironforge  1:12 X| Scores      < |
+|                     12                      | SW > IF       |
+|      ||          ||           ||            |  1 Thalendra 41|
+|  >o              ||   [Kazzik 29]           |  2 Brogan    36|
+|      ||                       ||            |  3 Joao      31|
+|      ||          ||           ||            |  ...          |
+| [ guild race strip: T  B  M  K   (o)  ... ] |               |
++---------------------------------------------+---------------+
+        game 480 x 320 (6:4)                   panel 160 x 320
 ```
 
-Size about 260 x 440. You can move it. It keeps its position. The visual direction is yours to decide.
+- Game window 480 x 320 (horizontal). Score panel 160 x 320, attached on the right, open by default, closable (the state is remembered).
+- Guild race strip at the bottom of the field.
+- Result view after a crash: it replaces the field (no pop-up): character portrait, run score, route best and name, one line with the guild rank.
+- Everything uses native WoW elements: frames, fonts, textures, the player portrait and 3D models (D12).
+- You can move the window. It keeps its position.
 
 ### 5.3 Modules
 
@@ -245,20 +249,22 @@ Tools: VS Code with the Lua language server and the WoW API extension, BugSack a
 | D5 | Sync depth | Option A: each client sends only its own records. Gossip can come later. |
 | D6 | Name and character | Gryphon for Alliance, wyvern for Horde. "Flappy Flight" is the working name. |
 | D7 | Audience | Your guild first. Public release on CurseForge and Wago after some weeks of guild use. |
-| D8 | Attempts in one flight | You can try again during a flight. The best attempt counts. |
+| D8 | Attempts in one flight | One chance on each flight (changed 2026-12-10, ticket #25). No retry during a flight, because a retry takes flight time. Practice mode (`/ff play`) keeps retries. |
 | D9 | Flights with stops | Route key uses the first node and the last node only. |
 | D10 | Practice mode | `/ff play` uses a random course. Scores do not count. |
 | D11 | Sanity limit | For each route, the client measures the flight time and calculates the maximum pipes for that time, plus 10%. Before a route is measured, the limit uses the reverse route, else the value for a 15 minute flight. Exact formula: ticket #9. |
-| D12 | Visual style | WoW interface textures for v1. Custom art can come in phase 4. |
+| D12 | Visual style | Native WoW elements for everything: frames, fonts, textures, portrait and 3D models (changed 2026-12-10, ticket #25). No custom art. |
 | D13 | Code location | A new private GitHub repository in your account (for example `flappy-flight`). |
 | D14 | Record alert | When a guild member beats your best on a route, a short line shows in your own chat frame. A setting turns it off. |
 | D15 | License | MIT. |
 | D16 | Tests | You fly in the game. A guild member helps with the sync test in phase 3. |
+| D17 | Game UI layout | Layout B: game 480 x 320 + score panel 160 x 320, open by default. Countdown 3-2-1 with "One chance on this flight". Guild race strip at the bottom. Result view (portrait, run score, route best) replaces the field after a crash. Ticket #25. |
 
 Changes to the design because of these decisions:
 
 - 5.7: add `flightTimes = { [routeKey] = seconds }` to `FlappyFlightDB` for the sanity limit (D11).
 - 5.9: add the setting "record alert on or off" (D14).
+- `UI/Window.lua`: in route mode, a crash ends the run for this flight (no "Click to try again"); show the result view (D8, D17). Practice mode keeps retries.
 - 5.8 receive rules: when an accepted record beats your own best on that route, show the alert (D14).
 
 ## 9. Out of scope for v1
