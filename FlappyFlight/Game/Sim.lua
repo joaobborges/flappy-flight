@@ -78,7 +78,7 @@ function Sim.Fill(g)
         g.pipes[#g.pipes + 1] = { wx = wx, gapY = gapY, passed = false, index = g.nextIndex }
         g.nextIndex = g.nextIndex + 1
     end
-    while g.pipes[1] and g.pipes[1].wx + c.pipeW - g.scroll < -10 do
+    while g.pipes[1] and g.pipes[1].wx + c.pipeW - g.scroll < (c.tree and -100 or -10) do
         table.remove(g.pipes, 1)
     end
 end
@@ -100,18 +100,25 @@ local function Hit(g, p)
     local c = g.c
     local half = c.birdSize / 2
     local bx = c.birdX + g.scroll -- bird world X (left edge)
-    if bx + c.birdSize <= p.wx or bx >= p.wx + c.pipeW then return false end
     local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
     if c.tree then
-        -- PROTOTYPE (ticket #19): tree shape. Crown = pipe width x crownH at the gap,
-        -- trunk = trunkW wide in the middle, from the crown to the field edge.
+        -- PROTOTYPE (ticket #19): the hit box is the box around the tree model.
+        -- Tree height = ground to gap (or gap to top). Width = height x treeAspect.
         local cx = p.wx + c.pipeW / 2
-        local onTrunk = bx + c.birdSize > cx - c.trunkW / 2 and bx < cx + c.trunkW / 2
-        local bottom = (g.y - half) < lo and (onTrunk or (g.y + half) > lo - c.crownH)
-        local top = (g.y + half) > hi and (onTrunk or (g.y - half) < hi + c.crownH)
-        return bottom or top
+        local function OverX(w) return bx + c.birdSize > cx - w / 2 and bx < cx + w / 2 end
+        return ((g.y - half) < lo and OverX(lo * c.treeAspect))
+            or ((g.y + half) > hi and OverX((g.H - hi) * c.treeAspect))
     end
+    if bx + c.birdSize <= p.wx or bx >= p.wx + c.pipeW then return false end
     return (g.y - half) < lo or (g.y + half) > hi
+end
+
+-- PROTOTYPE (ticket #19): right edge of the widest tree of a pipe pair.
+local function PassX(g, p)
+    local c = g.c
+    if not c.tree then return p.wx + c.pipeW end
+    local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
+    return p.wx + c.pipeW / 2 + math.max(lo, g.H - hi) * c.treeAspect / 2
 end
 
 -- One fixed step. Returns true when the bird passed a pipe in this step.
@@ -149,7 +156,7 @@ function Sim.Step(g)
             g.state = "dead"
             return passed
         end
-        if not p.passed and c.birdX + g.scroll > p.wx + c.pipeW then
+        if not p.passed and c.birdX + g.scroll > PassX(g, p) then
             p.passed = true
             passed = true
             g.score = g.score + 1

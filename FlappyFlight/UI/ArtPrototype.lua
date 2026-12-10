@@ -17,11 +17,8 @@
 --   /ff art zoom <n>     camera distance scale of the bird model (default 1)
 --   /ff art dead         show the result view now (preview)
 --   /ff art treeid <n>   try a tree model file ID
---   /ff art treesize <n> tree size factor (default 1)
---   /ff art flip         mirror the tree positions (if trees move the wrong way)
 --   /ff art top          upside-down trees at the top on/off
 --   /ff art boxes        show the hit boxes under the trees
---   /ff art posmode      if the trees are in the wrong place, try this
 
 local _, ns = ...
 local Window, Sim = ns.Window, ns.Sim
@@ -184,153 +181,134 @@ local PIPES = {
 }
 
 ------------------------------------------------------------------------ TREES
--- 2D field position -> 3D: camera on +X looks to the origin, Y is right, Z is up.
-local trees = { scene = nil, actors = {}, file = nil, flip = 1, mul = 1, topDown = true, div = true }
-local CAM_D, FOV = 60, 0.6
-local K = 2 * CAM_D * math.tan(FOV / 2) / Sim.FIELD_H -- world units per pixel
+-- Joao 11:05: real tree models, not stretched, and the hit box is the box around
+-- the tree. Each tree has its own ModelScene. The frame of the scene IS the hit box:
+-- height = ground to gap, width = height x (model width / model height).
+-- The camera frames the model bounding box, so the model fills the frame.
+local trees = { scenes = {}, file = nil, aspect = nil, boxes = false, topDown = true }
+local FOV = 0.5
 
-local function WY(px) return (px - Sim.FIELD_W / 2) * K * trees.flip end
-local function WZ(py) return (py - Sim.FIELD_H / 2) * K end
-
-local function EnsureTrees()
-    if trees.scene then return trees.scene end
-    local _, field = Window.Frame()
+local function NewScene(field)
     local sc = CreateFrame("ModelScene", nil, field)
-    sc:SetAllPoints()
     sc:SetFrameLevel(field:GetFrameLevel() + 2) -- under the bird model (+5)
-    sc:SetCameraPosition(CAM_D, 0, 0)
-    sc:SetCameraOrientationByYawPitchRoll(math.pi, 0, 0)
     sc:SetCameraFieldOfView(FOV)
     if sc.SetCameraNearClip then sc:SetCameraNearClip(0.1) end
-    if sc.SetCameraFarClip then sc:SetCameraFarClip(500) end
+    if sc.SetCameraFarClip then sc:SetCameraFarClip(2000) end
     if sc.SetLightVisible then sc:SetLightVisible(true) end
     if sc.SetLightDirection then sc:SetLightDirection(-0.5, 0.3, -0.8) end
     if sc.SetLightAmbientColor then sc:SetLightAmbientColor(0.7, 0.7, 0.7) end
     if sc.SetLightDiffuseColor then sc:SetLightDiffuseColor(0.8, 0.8, 0.8) end
-    for i = 1, 16 do
-        local a = sc:CreateActor()
-        a:SetUseCenterForOrigin(false, false, false)
-        trees.actors[i] = a
-    end
-    trees.scene = sc
+    sc.actor = sc:CreateActor()
+    sc.actor:SetUseCenterForOrigin(true, true, true) -- model centered on its box
+    sc.box = sc:CreateTexture(nil, "OVERLAY")
+    sc.box:SetAllPoints()
+    sc.box:SetColorTexture(1, 0, 0, 0.25)
+    sc:Hide()
     return sc
 end
 
--- Model size (model units) after load: width (largest side) and the top Z.
-local function TreeSize(a)
+local function EnsureTrees()
+    if #trees.scenes > 0 then return end
+    local _, field = Window.Frame()
+    for i = 1, 16 do trees.scenes[i] = NewScene(field) end
+end
+
+-- Model box in model units: width (screen X = model Y), depth, height.
+local function ModelBox(a)
     local x1, y1, z1, x2, y2, z2 = a:GetActiveBoundingBox()
     if not z2 or z2 - z1 <= 0 then return nil end
-    return math.max(x2 - x1, y2 - y1), z1, z2
+    return y2 - y1, x2 - x1, z2 - z1
+end
+
+-- Camera distance so that the model height fills the frame height.
+local function FrameCamera(sc, upsideDown)
+    local w, dpt, h = ModelBox(sc.actor)
+    if not w then return end
+    local d = (h / 2) / math.tan(FOV / 2) + dpt / 2
+    sc:SetCameraPosition(d, 0, 0)
+    sc:SetCameraOrientationByYawPitchRoll(math.pi, 0, 0)
+    sc.actor:SetPosition(0, 0, 0)
+    sc.actor:SetRoll(upsideDown and math.pi or 0)
 end
 
 local function SetTrees(file)
-    local sc = EnsureTrees()
-    trees.file = file
-    for _, a in ipairs(trees.actors) do
-        a:SetModelByFileID(file)
-        a:SetRoll(0)
-        a:Hide()
+    EnsureTrees()
+    trees.file, trees.aspect = file, nil
+    Sim.COURSE.tree = nil -- old pipe boxes until the model is loaded
+    for i, sc in ipairs(trees.scenes) do
+        sc.actor:SetModelByFileID(file)
+        sc.upsideDown = (i % 2 == 0)
+        sc.box:SetShown(trees.boxes)
     end
-    sc:Show()
-    C_Timer.After(0.5, function()
-        local w, z1, z2 = TreeSize(trees.actors[1])
-        Say("trees: file %d, model %s", file, w and ("width %.1f height %.1f"):format(w, z2 - z1) or "NONE (not loaded or wrong ID)")
-    end)
+    local tries = 0
+    local function Check()
+        local w, _, h = ModelBox(trees.scenes[1].actor)
+        if w then
+            trees.aspect = w / h
+            for _, sc in ipairs(trees.scenes) do FrameCamera(sc, sc.upsideDown) end
+            Sim.COURSE.tree, Sim.COURSE.treeAspect = true, trees.aspect
+            Say("trees: file %d, width/height %.2f. A tree 200 px high is %.0f px wide.",
+                file, trees.aspect, 200 * trees.aspect)
+        elseif tries < 20 then
+            tries = tries + 1
+            C_Timer.After(0.25, Check)
+        else
+            Say("trees: file %d NONE (not loaded or wrong ID)", file)
+        end
+    end
+    Check()
 end
 
--- Tree hit shape (Sim.lua, PROTOTYPE): crown = pipe width (46) x CROWN_H at the
--- gap, trunk = TRUNK_W wide from the crown to the field edge.
-local TRUNK_W, CROWN_H = 12, 56
-local TRUNK_FILE = 189933 -- world/azeroth/elwynn/passivedoodads/trees/elwynntreetalltrunk.blp
-local trunkTex, boxTex = {}, {}
-
-local function Tex(list, i, layer)
-    if list[i] then return list[i] end
+local function Place(sc, cx, y, h, show)
+    if not show or h < 4 then sc:Hide() return end
     local _, field = Window.Frame()
-    local t = field:CreateTexture(nil, layer, nil, 3)
-    list[i] = t
-    return t
+    local w = h * trees.aspect
+    sc:ClearAllPoints()
+    sc:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", cx - w / 2, y)
+    sc:SetSize(w, h)
+    sc:Show()
 end
 
-local function Rect(t, x, y, w, h)
-    t:ClearAllPoints()
-    t:SetPoint("BOTTOMLEFT", select(2, Window.Frame()), "BOTTOMLEFT", x, y)
-    t:SetSize(math.max(1, w), math.max(1, h))
-    t:Show()
-end
-
--- Each frame: a tree on each bottom pipe (top of the crown at the gap) and an
--- upside-down tree on each top pipe. The crown is as wide as the pipe.
+-- Each frame: a tree from the ground to the gap, and an upside-down tree from
+-- the top of the field to the gap.
 local function UpdateTrees(g)
-    if not (trees.scene and trees.scene:IsShown()) then return end
+    if not (trees.on and trees.aspect) then return end
     local c = g.c
     for i = 1, 8 do
         local p = g.pipes[i]
-        local bot, top = trees.actors[i * 2 - 1], trees.actors[i * 2]
+        local bot, top = trees.scenes[i * 2 - 1], trees.scenes[i * 2]
         local x = p and (p.wx - g.scroll)
-        local w, z1, z2 = TreeSize(bot)
-        local tb, tt = Tex(trunkTex, i * 2 - 1, "BORDER"), Tex(trunkTex, i * 2, "BORDER")
-        local cb, ct = Tex(boxTex, i * 2 - 1, "OVERLAY"), Tex(boxTex, i * 2, "OVERLAY")
-        if p and w and x < Sim.FIELD_W + 80 and x + c.pipeW > -80 then
-            local s = c.pipeW * K / w * trees.mul
-            local d = trees.div and s or 1 -- does SetScale also scale the position? /ffart posmode
+        if p and x < Sim.FIELD_W + 150 and x > -150 then
             local cx = x + c.pipeW / 2
             local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
-            bot:SetScale(s)
-            bot:SetPosition(0, WY(cx) / d, (WZ(lo) - z2 * s) / d)
-            bot:Show()
-            -- Trunk texture under the crown, down to the ground.
-            Rect(tb, cx - TRUNK_W / 2, 0, TRUNK_W, lo - CROWN_H / 2)
-            if trees.boxes then
-                Rect(cb, x, lo - CROWN_H, c.pipeW, CROWN_H)
-            else
-                cb:Hide()
-            end
-            if trees.topDown then
-                top:SetScale(s)
-                top:SetRoll(math.pi)
-                top:SetPosition(0, WY(cx) / d, (WZ(hi) + z2 * s) / d)
-                top:Show()
-                Rect(tt, cx - TRUNK_W / 2, hi + CROWN_H / 2, TRUNK_W, Sim.FIELD_H - hi - CROWN_H / 2)
-                if trees.boxes then Rect(ct, x, hi, c.pipeW, CROWN_H) else ct:Hide() end
-            else
-                top:Hide()
-                tt:Hide()
-                ct:Hide()
-            end
+            Place(bot, cx, 0, lo, true)
+            Place(top, cx, hi, Sim.FIELD_H - hi, trees.topDown)
         else
-            bot:Hide(); top:Hide(); tb:Hide(); tt:Hide(); cb:Hide(); ct:Hide()
+            bot:Hide()
+            top:Hide()
         end
     end
 end
 
-local function TreeTextures(on)
-    for i = 1, 16 do
-        local t = Tex(trunkTex, i, "BORDER")
-        t:SetTexture(TRUNK_FILE, "CLAMP", "REPEAT")
-        t:SetVertTile(true)
-        local b = Tex(boxTex, i, "OVERLAY")
-        b:SetColorTexture(1, 0, 0, 0.3)
-        if not on then t:Hide(); b:Hide() end
-    end
-    -- The hit shape in Sim.lua follows the trees only while trees show.
-    Sim.COURSE.tree = on or nil
-    Sim.COURSE.trunkW, Sim.COURSE.crownH = TRUNK_W, CROWN_H
+local function TreesOff()
+    trees.on = false
+    Sim.COURSE.tree = nil
+    for _, sc in ipairs(trees.scenes) do sc:Hide() end
 end
 
 function P.ApplyPipes()
     local _, pipeTex = Window.Parts()
     local opt = PIPES[choice.pipes]
-    if trees.scene then trees.scene:Hide() end
-    TreeTextures(opt.tree and true or false)
+    TreesOff()
     if opt.tree then
-        -- The pipe boxes hide: the trunk textures and the tree models replace them.
+        -- The pipe boxes hide: the tree models (and their boxes) replace them.
         for _, pair in ipairs(pipeTex) do
             for _, t in pairs(pair) do t:SetColorTexture(0, 0, 0, 0) end
         end
+        trees.on = true
         SetTrees(trees.custom or opt.tree)
-        Say("pipes: %s (file %d). Hit shape: crown %d x %d, trunk %d wide. /ffart boxes shows the crown boxes.",
-            opt.name, trees.custom or opt.tree, Sim.COURSE.pipeW, CROWN_H, TRUNK_W)
+        Say("pipes: %s (file %d). The hit box is the box around each tree. /ffart boxes shows it.",
+            opt.name, trees.custom or opt.tree)
         return
     end
     for _, pair in ipairs(pipeTex) do
@@ -774,21 +752,13 @@ local function ArtCommand(arg)
         trees.custom = tonumber(rest)
         if not PIPES[choice.pipes].tree then choice.pipes = 1 end
         P.ApplyPipes()
-    elseif cmd == "flip" then
-        trees.flip = -trees.flip
-        Say("trees: mirror %s", trees.flip < 0 and "on" or "off")
-    elseif cmd == "treesize" and tonumber(rest) then
-        trees.mul = tonumber(rest)
-        Say("trees: size x%.2f", trees.mul)
     elseif cmd == "top" then
         trees.topDown = not trees.topDown
         Say("trees: upside-down trees at the top %s", trees.topDown and "on" or "off")
-    elseif cmd == "posmode" then
-        trees.div = not trees.div
-        Say("trees: position divided by scale %s", trees.div and "on" or "off")
     elseif cmd == "boxes" then
         trees.boxes = not trees.boxes
-        P.ApplyPipes()
+        for _, sc in ipairs(trees.scenes) do sc.box:SetShown(trees.boxes) end
+        Say("trees: hit boxes %s", trees.boxes and "on" or "off")
     elseif cmd == "dead" then
         P.ShowResult(Window.Game())
     else
