@@ -11,16 +11,15 @@ ns.Window = Window
 local W, H = 500, 360          -- window size: horizontal (ticket #8)
 local FW, FH = Sim.FIELD_W, Sim.FIELD_H
 local FIELD_TOP = -30          -- play field offset from the top of the window
-local POOL = 8                 -- pipe pairs in the texture pool (plan 5.6)
 local RETRY_DELAY = 0.5        -- a late click after a crash does not skip the result
 local MAX_ELAPSED = 0.25       -- after a hitch, do not run too many steps
 
-local frame, field, bird, scoreText, titleText, bestText, infoText, statsText
-local pipeTex = {}
+local frame, field, scoreText, titleText, bestText, infoText, statsText
 local game, opts
 local acc, endAt, openedAt = 0, 0, 0
 local boardButton
 local newBest = false
+local cpuSum, cpuN, cpuMs, cpuAt = 0, 0, 0, 0 -- game loop time in ms (/ff debug)
 
 local function Settings() return ns.db.settings end
 
@@ -38,35 +37,15 @@ local function NewRun()
     local seed = opts.seed or NewSeed()
     game = Sim.New(seed)
     acc, newBest = 0, false
+    ns.Art.Reset()
 end
 
 ------------------------------------------------------------------------ render
-local function Render(alpha)
-    local g, c = game, game.c
+local function Render(alpha, elapsed)
+    local g = game
     local y = g.prevY + (g.y - g.prevY) * alpha
     local scroll = g.prevScroll + (g.scroll - g.prevScroll) * alpha
-    bird:ClearAllPoints()
-    bird:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", c.birdX, y - c.birdSize / 2)
-    if bird.SetRotation then bird:SetRotation(math.max(-1.2, math.min(0.5, g.vy / 800))) end
-    for i = 1, POOL do
-        local p, top, bot = g.pipes[i], pipeTex[i].top, pipeTex[i].bot
-        local x = p and (p.wx - scroll)
-        if p and x < FW and x + c.pipeW > 0 then
-            local x1, x2 = math.max(0, x), math.min(FW, x + c.pipeW)
-            local gapLo, gapHi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
-            bot:ClearAllPoints()
-            bot:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", x1, 0)
-            bot:SetSize(x2 - x1, math.max(1, gapLo))
-            bot:Show()
-            top:ClearAllPoints()
-            top:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", x1, gapHi)
-            top:SetSize(x2 - x1, math.max(1, FH - gapHi))
-            top:Show()
-        else
-            top:Hide()
-            bot:Hide()
-        end
-    end
+    ns.Art.Update(g, y, scroll, elapsed or 0)
     scoreText:SetText(g.score)
     bestText:SetText(("Best %d"):format(Best()))
     if g.state == "ready" then
@@ -80,8 +59,10 @@ local function Render(alpha)
         infoText:SetText("")
     end
     if Settings().debug then
-        statsText:SetText(("FPS %.0f  seed %d  speed %.0f  time %.1f s  flaps %d")
-            :format(GetFramerate(), g.seed, g.speed, g.time, g.flaps))
+        local a = ns.Art.measuredAspect
+        statsText:SetText(("FPS %.0f  loop %.2f ms  seed %d  speed %.0f  flaps %d  tree aspect %s (Sim %.2f)")
+            :format(GetFramerate(), cpuMs, g.seed, g.speed, g.flaps,
+                a and ("%.3f"):format(a) or "?", g.c.treeAspect))
     else
         statsText:SetText("")
     end
@@ -101,6 +82,7 @@ local function RunEnded()
 end
 
 local function OnUpdate(_, elapsed)
+    local t0 = debugprofilestop and debugprofilestop()
     if elapsed > MAX_ELAPSED then elapsed = MAX_ELAPSED end
     acc = acc + elapsed
     while acc >= Sim.STEP do
@@ -109,7 +91,14 @@ local function OnUpdate(_, elapsed)
         acc = acc - Sim.STEP
         if was == "play" and game.state == "dead" then RunEnded() end
     end
-    Render(acc / Sim.STEP)
+    Render(acc / Sim.STEP, elapsed)
+    if t0 then
+        -- Measure the loop (ticket #22: less than 1 ms each frame with the tree pool).
+        cpuSum, cpuN = cpuSum + debugprofilestop() - t0, cpuN + 1
+        if GetTime() - cpuAt >= 1 then
+            cpuMs, cpuSum, cpuN, cpuAt = cpuSum / cpuN, 0, 0, GetTime()
+        end
+    end
 end
 
 local function Press()
@@ -217,33 +206,19 @@ local function Build()
     field:SetSize(FW, FH)
     field:SetPoint("TOP", 0, FIELD_TOP)
     if field.SetClipsChildren then field:SetClipsChildren(true) end
-    local sky = field:CreateTexture(nil, "BACKGROUND")
-    sky:SetAllPoints()
-    sky:SetColorTexture(0.25, 0.45, 0.7, 1)
+    -- Native art (ticket #19): sky, clouds, tree pool and the taxi model. The texts
+    -- go on a layer above all art.
+    local textLayer = ns.Art.Build(field)
 
-    for i = 1, POOL do
-        local top = field:CreateTexture(nil, "ARTWORK")
-        top:SetColorTexture(0.2, 0.65, 0.2, 1)
-        local bot = field:CreateTexture(nil, "ARTWORK")
-        bot:SetColorTexture(0.2, 0.65, 0.2, 1)
-        pipeTex[i] = { top = top, bot = bot }
-    end
-
-    -- v1 visuals: WoW interface textures (decision D12). Custom art is phase 4.
-    bird = field:CreateTexture(nil, "OVERLAY")
-    bird:SetSize(Sim.COURSE.birdSize, Sim.COURSE.birdSize)
-    bird:SetTexture("Interface\\Icons\\INV_Misc_Head_Dragon_Bronze")
-    bird:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-    local ground = field:CreateTexture(nil, "OVERLAY")
+    local ground = textLayer:CreateTexture(nil, "OVERLAY")
     ground:SetColorTexture(0.45, 0.3, 0.15, 1)
     ground:SetPoint("BOTTOMLEFT")
     ground:SetPoint("BOTTOMRIGHT")
     ground:SetHeight(2)
 
-    scoreText = field:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
+    scoreText = textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
     scoreText:SetPoint("TOP", 0, -8)
-    infoText = field:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    infoText = textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     infoText:SetPoint("CENTER", 0, 40)
     statsText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     statsText:SetPoint("TOPLEFT", field, "BOTTOMLEFT", 2, -8)

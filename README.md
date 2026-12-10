@@ -2,7 +2,7 @@
 
 A flap game for flight paths, with a guild leaderboard for each route. A World of Warcraft: Forever add-on. When you take a flight path, a window opens with a flap game. Each route has its own leaderboard. The leaderboard shows only guild members who use the add-on.
 
-Status: **build phases 2 and 3 (Flight link, Guild sync)**. The game opens at takeoff, each route has a fixed course and a guild leaderboard in a side panel. Polish (phase 4) and release (phase 5) are not done yet. The design is in [docs/plan.md](docs/plan.md). The decisions are in the closed GitHub issues; start at the issue with the label `wayfinder:map`.
+Status: **build phase 4 (Polish)**: native art (taxi model, tree models, login-screen sky) is in. The game opens at takeoff, each route has a fixed course and a guild leaderboard in a side panel. Polish (phase 4) and release (phase 5) are not done yet. The design is in [docs/plan.md](docs/plan.md). The decisions are in the closed GitHub issues; start at the issue with the label `wayfinder:map`.
 
 License: MIT.
 

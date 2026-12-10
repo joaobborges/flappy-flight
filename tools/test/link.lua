@@ -129,6 +129,9 @@ function methods:ClearAllPoints() self.points = {} end
 function methods:CreateTexture() return New("Texture", nil, self) end
 function methods:CreateFontString() return New("FontString", nil, self) end
 function methods:RegisterEvent(e) self.events[e] = true end
+function methods:CreateActor() return New("Actor", nil, self) end
+function methods:GetFrameLevel() return 1 end
+UnitFactionGroup = function() return "Alliance" end
 CreateFrame = function(kind, name, parent) return New(kind, name, parent) end
 UIParent = New("Frame", "UIParent")
 
