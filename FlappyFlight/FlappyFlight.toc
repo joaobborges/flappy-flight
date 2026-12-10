@@ -17,3 +17,5 @@ UI\Window.lua
 UI\Board.lua
 UI\Share.lua
 Core\Debug.lua
+# PROTOTYPE (ticket #19): remove before merge. This branch never merges.
+UI\ArtPrototype.lua

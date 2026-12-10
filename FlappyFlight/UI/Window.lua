@@ -325,6 +325,8 @@ end
 -- For the tests and the debug command.
 function Window.Game() return game end
 function Window.Frame() return frame, field end
+-- PROTOTYPE (ticket #19, branch prototype/native-art): UI/ArtPrototype.lua changes these.
+function Window.Parts() return bird, pipeTex end
 
 ------------------------------------------------------------------------ commands
 ns.Command("play", function()
