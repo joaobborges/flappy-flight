@@ -228,6 +228,14 @@ local function EnsureTrees()
     if #trees.scenes > 0 then return end
     local _, field = Window.Frame()
     for i = 1, 16 do trees.scenes[i] = NewScene(field) end
+    -- Joao 11:12: text went behind the trees. Move the field texts (score, info)
+    -- to a frame above the trees and the bird.
+    local top = CreateFrame("Frame", nil, field)
+    top:SetAllPoints()
+    top:SetFrameLevel(field:GetFrameLevel() + 8)
+    for _, r in ipairs({ field:GetRegions() }) do
+        if r.GetObjectType and r:GetObjectType() == "FontString" then r:SetParent(top) end
+    end
 end
 
 -- Model box in model units: width (screen X = model Y), depth, height.
