@@ -50,6 +50,9 @@ C_ChatInfo = { SendAddonMessage = function() end, RegisterAddonMessagePrefix = f
 StaticPopupDialogs = {}
 StaticPopup_Show = function() end
 RAID_CLASS_COLORS = {}
+UnitFactionGroup = function() return "Alliance" end
+local profile = 0
+debugprofilestop = function() profile = profile + 0.1; return profile end
 
 -- Mock widgets. Unknown methods do nothing.
 local noop = function() end
@@ -92,6 +95,17 @@ function methods:CreateTexture() return New("Texture", nil, self) end
 function methods:CreateFontString() return New("FontString", nil, self) end
 function methods:RegisterEvent(e) self.events[e] = true end
 function methods:UnregisterEvent(e) self.events[e] = nil end
+-- Art (ticket #19): ModelScene actors and the PlayerModel.
+local modelLoads, displays, anims = 0, {}, {}
+function methods:CreateActor() return New("Actor", nil, self) end
+function methods:SetModelByFileID(id) modelLoads = modelLoads + 1; self.file = id end
+function methods:SetDisplayInfo(id) displays[#displays + 1] = id end
+function methods:SetAnimation(id) anims[#anims + 1] = id; self.anim = id end
+function methods:HasAnimation(id) return id == 135 or id == 1 end
+function methods:GetFrameLevel() return rawget(self, "level") or 1 end
+function methods:SetFrameLevel(l) self.level = l end
+function methods:SetSize(w, h) self.w, self.h = w, h end
+function methods:SetPitch(p) self.pitch = p end
 function methods:StopMovingOrSizing()
     self.points = { { "TOPLEFT", nil, "TOPLEFT", 120, -80 } }
 end
@@ -159,6 +173,23 @@ check(p and p[1] == "CENTER" and p[4] == 0 and p[5] == 0, "window is in the cent
 check(UISpecialFrames[1] == "UpdraftFrame", "Escape closes the window")
 check(ns.Window.Game().state == "ready", "run waits for the first flap")
 
+-- ---------------------------------------------------------------- native art (ticket #19)
+local Art = ns.Art
+local scenes = Art.Scenes()
+check(#scenes == 16, "a pool of 16 tree ModelScenes is made")
+check(modelLoads == 16, "the tree model loads one time in each pool frame")
+check(scenes[1].kind == "ModelScene" and scenes[1].actor.file == 189927, "the trees are Elwynn canopy models")
+check(Art.Bird().kind == "PlayerModel" and displays[1] == 1149, "the bird is the taxi gryphon model (Alliance)")
+local fieldLevel = field:GetFrameLevel()
+check(scenes[1].level == fieldLevel + 2 and Art.Bird().level == fieldLevel + 5,
+    "draw order: trees under the bird")
+local textOnTop = false
+for _, f in ipairs(frames) do
+    if f.parent == field and f.kind == "Frame" and f.level == fieldLevel + 8 then textOnTop = true end
+end
+check(textOnTop, "the texts are on a layer above the trees and the bird")
+local framesBefore = #frames
+
 -- Run the loop like the client: OnUpdate with the frame time. A bot clicks.
 local function Run(fps, seconds)
     local g = ns.Window.Game()
@@ -171,7 +202,7 @@ local function Run(fps, seconds)
         if g.state ~= "play" then break end
         local target
         for _, pp in ipairs(g.pipes) do
-            if pp.wx + c.pipeW > c.birdX + g.scroll then target = pp.gapY; break end
+            if ns.Sim.PassX(g, pp) > c.birdX + g.scroll then target = pp.gapY; break end
         end
         if g.y < (target or 140) - 18 and g.vy < 0 then field:GetScript("OnMouseDown")(field, "LeftButton") end
     end
@@ -190,6 +221,17 @@ for _, fps in ipairs({ 30, 144 }) do
     check(g.score > 0, ("%d FPS: the bot passed %d pipes"):format(fps, g.score))
 end
 check(#ended == 2 and ended[1].practice, "RunEnded fires once for each run, as practice")
+check(modelLoads == 16, "no model loads in the game loop")
+local made = 0
+for i = framesBefore + 1, #frames do
+    if frames[i].kind ~= "Texture" and frames[i].kind ~= "FontString" then made = made + 1 end
+end
+check(made == 0, "no frames are made in the game loop")
+check(anims[#anims] == 1, "the bird plays the death animation at the crash")
+local shownTrees = 0
+for _, sc in ipairs(scenes) do if sc.on then shownTrees = shownTrees + 1 end end
+check(shownTrees > 0 and shownTrees <= 16, ("%d tree frames show"):format(shownTrees))
+check(#displays == 1, "the bird model is set one time, not at each run")
 local best = math.max(ended[1].score, ended[2].score)
 check(UpdraftDB.practiceBest == best, "practice best is saved")
 

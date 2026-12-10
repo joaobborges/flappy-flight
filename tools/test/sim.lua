@@ -68,7 +68,7 @@ local function Play(fps, seed)
         while acc >= Sim.STEP do Sim.Step(g); acc = acc - Sim.STEP end
         local target
         for _, p in ipairs(g.pipes) do
-            if p.wx + c.pipeW > c.birdX + g.scroll then target = p.gapY; break end
+            if Sim.PassX(g, p) > c.birdX + g.scroll then target = p.gapY; break end
         end
         if g.y < (target or 140) - 18 and g.vy < 0 then Sim.Flap(g) end
     end
@@ -87,7 +87,28 @@ for _, fps in ipairs({ 30, 144 }) do
     check(belowMax, ("%3d FPS: each score is at or below the max-pipes count"):format(fps))
 end
 
--- 7. Stop (landing) ends a run with its score; a flap after it does nothing.
+-- 7. Tree hit shape (ticket #19): round corners at the gap end, bird = circle.
+check(Sim.COURSE_VERSION == 2, "course version is 2 (tree hit shape)")
+check(c.treeShrink == 0.9 and c.treeRound == 1 and c.treeAspect > 0, "tree hit constants are set")
+local t = Sim.New(5)
+local p = { wx = 1000, gapY = 140, passed = false }
+p.halfW = Sim.TreeHalfWidth(t, p.gapY)
+local function At(dx, y) -- bird center at tree center + dx, height y
+    t.scroll = Sim.CenterX(t, p) + dx - c.birdX - c.birdSize / 2
+    t.y = y
+    return Sim.Hit(t, p)
+end
+local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
+local w = lo * c.treeAspect * c.treeShrink -- bottom tree hit width
+check(not At(0, p.gapY), "the gap center does not hit")
+check(At(0, lo - 5) and At(0, hi + 5), "the middle of a tree hits")
+check(At(0, lo + c.birdSize / 2 - 1), "the bird circle touches the tree tip")
+check(not At(w / 2 - 2, lo), "the round corner at the tip does not hit (Joao: no invisible corners)")
+check(At(w / 2 - 2, lo / 4), "the side of the tree under the round part hits")
+check(not At(p.halfW + c.birdSize, 20), "beside the tree does not hit")
+check(Sim.PassX(t, p) >= p.wx + c.pipeW, "the score point is not before the old pipe end")
+
+-- 8. Stop (landing) ends a run with its score; a flap after it does nothing.
 local g = Sim.New(7)
 Sim.Flap(g)
 for _ = 1, 30 do Sim.Step(g) end

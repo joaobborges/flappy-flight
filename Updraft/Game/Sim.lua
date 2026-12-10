@@ -17,11 +17,17 @@ Sim.COURSE = {
     speed = 90, speedUp = 2.5, maxSpeed = 170,
     spacing = 160, gap = 105, margin = 30,
     birdX = 70, birdSize = 22, pipeW = 46, firstPipe = 320,
+    -- Tree obstacles (ticket #19, variant D). A tree keeps the shape of the model:
+    -- width = height x treeAspect. The hit shape is treeShrink of that width, with round
+    -- corners at the gap end (radius = treeRound x half width). The bird is a circle.
+    -- treeAspect is a constant (not read from the model), so all clients get the same
+    -- course. /ff debug shows the aspect that the game measures on the model.
+    treeAspect = 0.8, treeShrink = 0.9, treeRound = 1,
 }
 
 -- Course version (ticket #9). Increase it each time Sim.COURSE, the field size or the
 -- course generator changes. Records with another version do not count.
-Sim.COURSE_VERSION = 1
+Sim.COURSE_VERSION = 2 -- 2: tree hit shape (ticket #19)
 
 -- Sanity limit (ticket #9): possible pipes x 1.1, and the time for a flight with no measure.
 Sim.LIMIT_FACTOR = 1.1
@@ -65,6 +71,20 @@ function Sim.New(seed, c)
     return g
 end
 
+-- Half width of the widest tree of a pipe pair (the shape, not the hit shape). It is
+-- at least pipeW / 2, so the score point is never before the old pipe end: Sim.MaxPipes
+-- stays an upper limit.
+function Sim.TreeHalfWidth(g, gapY)
+    local c = g.c
+    local h = math.max(gapY - c.gap / 2, g.H - (gapY + c.gap / 2))
+    return math.max(c.pipeW / 2, h * c.treeAspect / 2)
+end
+
+-- World X of the pipe center, and the X where the bird passes the pair (the right
+-- edge of the widest tree).
+function Sim.CenterX(g, p) return p.wx + g.c.pipeW / 2 end
+function Sim.PassX(g, p) return p.wx + g.c.pipeW / 2 + p.halfW end
+
 -- Pipes are in world X. Screen X = world X - scroll.
 -- Fill adds pipes in front of the bird and removes the pipes that are off the field.
 function Sim.Fill(g)
@@ -75,10 +95,11 @@ function Sim.Fill(g)
         local lo = c.margin + c.gap / 2
         local hi = g.H - c.margin - c.gap / 2
         local gapY = lo + (hi - lo) * g.rand()
-        g.pipes[#g.pipes + 1] = { wx = wx, gapY = gapY, passed = false, index = g.nextIndex }
+        g.pipes[#g.pipes + 1] = { wx = wx, gapY = gapY, passed = false, index = g.nextIndex,
+            halfW = Sim.TreeHalfWidth(g, gapY) }
         g.nextIndex = g.nextIndex + 1
     end
-    while g.pipes[1] and g.pipes[1].wx + c.pipeW - g.scroll < -10 do
+    while g.pipes[1] and Sim.PassX(g, g.pipes[1]) - g.scroll < -10 do
         table.remove(g.pipes, 1)
     end
 end
@@ -96,13 +117,29 @@ function Sim.Stop(g)
     if g.state == "play" then g.state = "over" end
 end
 
+-- Hit test of one tree (ticket #19). h: tree height. tipY: Y of the tree end at the
+-- gap. dir: 1 = bottom tree (tip at the top), -1 = top tree (tip at the bottom).
+-- The shape is a box treeShrink as wide as the tree, with round corners at the tip.
+-- by, r: bird center Y and radius. dx0: bird center X - tree center X.
+local function TreeHit(c, h, tipY, dir, dx0, by, r)
+    if h <= 0 then return false end
+    local w = h * c.treeAspect * c.treeShrink
+    local R = w / 2 * c.treeRound
+    local dx = math.max(0, math.abs(dx0) - (w / 2 - R))
+    local core = tipY - dir * R
+    local dy = math.max(0, dir * (by - core))
+    return dx * dx + dy * dy < (R + r) * (R + r)
+end
+
 local function Hit(g, p)
     local c = g.c
-    local half = c.birdSize / 2
-    local bx = c.birdX + g.scroll -- bird world X (left edge)
-    if bx + c.birdSize <= p.wx or bx >= p.wx + c.pipeW then return false end
-    return (g.y - half) < (p.gapY - c.gap / 2) or (g.y + half) > (p.gapY + c.gap / 2)
+    local r = c.birdSize / 2
+    local dx0 = c.birdX + r + g.scroll - Sim.CenterX(g, p) -- bird center - tree center
+    if math.abs(dx0) > p.halfW + r then return false end
+    local lo, hi = p.gapY - c.gap / 2, p.gapY + c.gap / 2
+    return TreeHit(c, lo, lo, 1, dx0, g.y, r) or TreeHit(c, g.H - hi, hi, -1, dx0, g.y, r)
 end
+Sim.Hit = Hit
 
 -- One fixed step. Returns true when the bird passed a pipe in this step.
 function Sim.Step(g)
@@ -139,7 +176,7 @@ function Sim.Step(g)
             g.state = "dead"
             return passed
         end
-        if not p.passed and c.birdX + g.scroll > p.wx + c.pipeW then
+        if not p.passed and c.birdX + g.scroll > Sim.PassX(g, p) then
             p.passed = true
             passed = true
             g.score = g.score + 1

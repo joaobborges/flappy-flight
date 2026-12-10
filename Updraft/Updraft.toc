@@ -13,6 +13,7 @@ Game\Sim.lua
 Game\Scores.lua
 Game\Flight.lua
 Sync\Sync.lua
+UI\Art.lua
 UI\Window.lua
 UI\Board.lua
 UI\Share.lua
