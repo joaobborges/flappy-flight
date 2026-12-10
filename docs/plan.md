@@ -214,7 +214,7 @@ Honest limit: there is no server, so a guild member who edits the Lua can send a
 
 At the first login a Yes/No window asks "Share your scores with your guild?" (ticket #12).
 
-Slash commands: `/ff` (help), `/ff play`, `/ff board` (also `/ff top`), `/ff share on|off`, `/ff alerts on|off`, `/ff auto on|off`, `/ff space on|off`, `/ff reset` (position), `/ff resetscores yes`. Sound is phase 4.
+Slash commands: `/ff` (help), `/ff play`, `/ff board` (also `/ff top`), `/ff share on|off`, `/ff alerts on|off`, `/ff auto on|off`, `/ff space on|off`, `/ff reset` (position), `/ff resetscores yes`. Phase 4 adds `/ff options` (the panel in Options > AddOns, ticket #22) and the setting `sound` (on or off).
 
 ## 6. Build phases
 
