@@ -39,3 +39,7 @@ Glossary for the Flappy Flight add-on (WoW: Forever).
 **Flag**: A mark on the obstacle where a guild member's best ended.
 
 **Result view**: The view that replaces the field when the run ends (crash or landing): portrait, run score, route record and guild rank.
+
+**Solo**: The state of a character that is not in a guild. Flights start runs and personal bests are kept as usual, but nothing is sent or received. The leaderboard shows "Solo" and only your own bests.
+
+**Guild test**: The test of the add-on with guild members before the public release. Step A: Joao and one member with a checklist. Step B: all members who want to test, at least 2 weeks on the last phase 4 build.
