@@ -37,6 +37,19 @@ GetCVar = function(k) return cvars[k] end
 SetCVar = function(k, v) cvars[k] = tostring(v) end
 C_AddOns = nil
 BackdropTemplateMixin = {}
+-- Phase 2 and 3 APIs. This test has no guild and no flight (see tools/test/link.lua).
+C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end }
+UnitOnTaxi = function() return false end
+IsInGuild = function() return false end
+GetGuildInfo = function() return nil end
+UnitFullName = function() return "Joao", "Realm" end
+UnitClass = function() return "Mage", "MAGE" end
+GetNormalizedRealmName = function() return "Realm" end
+time = os.time
+C_ChatInfo = { SendAddonMessage = function() end, RegisterAddonMessagePrefix = function() end }
+StaticPopupDialogs = {}
+StaticPopup_Show = function() end
+RAID_CLASS_COLORS = {}
 
 -- Mock widgets. Unknown methods do nothing.
 local noop = function() end
@@ -94,7 +107,13 @@ end
 
 -- Taxi API for the route key log.
 local hooks = {}
-hooksecurefunc = function(name, fn) hooks[name] = fn end
+hooksecurefunc = function(name, fn)
+    hooks[name] = hooks[name] or {}
+    table.insert(hooks[name], fn)
+end
+local function CallHook(name, ...)
+    for _, fn in ipairs(hooks[name] or {}) do fn(...) end
+end
 TakeTaxiNode = noop
 GetTaxiMapID = function() return 1415 end
 C_TaxiMap = { GetAllTaxiNodes = function()
@@ -239,10 +258,10 @@ ns.Window.Stop()
 check(ns.Window.Game().state == "over" and #ended == n + 1, "Stop ends the run and fires RunEnded")
 
 -- ---------------------------------------------------------------- debug
-check(hooks.TakeTaxiNode == nil, "no TakeTaxiNode hook when debug is off")
+check(#hooks.TakeTaxiNode == 1, "only the flight hook when debug is off")
 Slash("debug on")
-check(hooks.TakeTaxiNode ~= nil, "/ff debug on hooks TakeTaxiNode")
-hooks.TakeTaxiNode(2)
+check(#hooks.TakeTaxiNode == 2, "/ff debug on adds the log hook")
+CallHook("TakeTaxiNode", 2)
 check(Printed("route key 4%-2 %(Sentinel Hill > Stormwind%)"), "debug logs the route key 4-2")
 Slash("fps 30")
 check(cvars.maxfps == "30", "/ff fps 30 limits the frame rate")
@@ -250,7 +269,7 @@ Slash("fps off")
 check(cvars.maxfps == "200", "/ff fps off restores the frame rate")
 Slash("debug off")
 local before = #printed
-hooks.TakeTaxiNode(2)
+CallHook("TakeTaxiNode", 2)
 check(#printed == before, "debug off: the hook logs nothing")
 
 -- ---------------------------------------------------------------- /reload

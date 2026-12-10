@@ -4,10 +4,16 @@
 ## Author: joaobborges
 ## Version: @project-version@
 ## SavedVariables: FlappyFlightDB
+## SavedVariablesPerCharacter: FlappyFlightCharDB
 
-# Phase 1 (Game): the game window and /ff play. Flight link is phase 2, guild sync is phase 3.
+# Phase 1 (Game), phase 2 (Flight link) and phase 3 (Guild sync and leaderboard panel).
 
 Core\Init.lua
 Game\Sim.lua
+Game\Scores.lua
+Game\Flight.lua
+Sync\Sync.lua
 UI\Window.lua
+UI\Board.lua
+UI\Share.lua
 Core\Debug.lua

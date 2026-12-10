@@ -155,46 +155,62 @@ Use node IDs, not names. Names change with the client language, and a guild can 
 - Input: mouse click on the window. For Space, use `EnableKeyboard(true)`, `OnKeyDown` and `SetPropagateKeyboardInput` so that only Space stays in the window. Do not change this in combat (`InCombatLockdown()`).
 - Stop the loop when the window is hidden. The add-on must use no CPU when you do not fly.
 
-### 5.7 Data model (SavedVariables, account-wide)
+### 5.7 Data model (SavedVariables)
+
+Account-wide (`FlappyFlightDB`):
 
 ```lua
 FlappyFlightDB = {
   version = 1,
-  settings = { autoOpen = true, sound = true, share = true, pos = {...} },
+  settings = { spaceToFlap = true, autoOpen = true, alerts = true, board = true,
+               share = nil, pos = {...} },  -- share: nil until the first-login answer
   guilds = {
     ["GuildName-Realm"] = {
       ["6-7"] = {                       -- route key
-        ["Player-Realm"] = { score = 27, ts = 1765300000, class = "MAGE" },
+        ["Player-Realm"] = { score = 27, ts = 1765300000, class = "MAGE", cv = 1 },
       },
     },
   },
+  flightTimes = { ["6-7"] = 82.0 },     -- longest measured flight (ticket #9)
+  routeNames = { ["6-7"] = "Sentinel Hill > Stormwind" },  -- local names
+  lastRoute = "6-7",
+  practiceBest = 0,
 }
 ```
+
+Each character (`FlappyFlightCharDB`): own bests `bests[routeKey] = { score, ts, cv }`, and the current flight `flight = { route, name, startedAt }` for a `/reload` in a flight (ticket #4).
 
 Clean-up: when the guild roster loads, remove records of players who are not in the guild.
 
 ### 5.8 Sync protocol (option A)
 
-Prefix: `FlappyFlight` (12 characters). Channel: `GUILD`. All messages go through ChatThrottleLib.
+Prefix: `FlappyFlight` (12 characters). Channel: `GUILD`. Messages go through ChatThrottleLib when a loaded add-on has it. Otherwise the add-on uses its own queue (1 message each second). A lost message is sent again after 30 s, 3 tries maximum (ticket #6).
 
 | Message | Format | When |
 |---|---|---|
-| Record | `R|1|<routeKey>|<score>|<ts>|<class>` | New personal best. |
-| Batch | `B|1|<routeKey>,<score>,<ts>;...` (255 characters maximum for each message) | 15 to 45 seconds after login (random delay), one time for each session. |
-| Hello | `H|1|<addonVersion>` | After login. Lets the UI show who has the add-on and if a newer version exists. |
+| Record | `R|1|<cv>|<routeKey>|<score>|<ts>|<class>` | New personal best. |
+| Batch | `B|1|<cv>|<class>|<routeKey>,<score>,<ts>;...` (255 bytes maximum for each message) | 15 to 45 seconds after login (random delay), when "share scores" is turned on, and 5 to 20 s after a Hello from a member (one time each minute maximum). |
+| Hello | `H|1|<addonVersion>` | 3 to 8 s after login. Lets the UI show if a newer version exists. |
+| Remove | `X|1` | "share scores" turned off, or "reset my scores" (ticket #12). |
+
+Send Record, Batch and Hello only when "share scores" is on. Receive all messages also when it is off.
 
 Receive rules:
 
 - Accept a record only for the sender (the `sender` argument of `CHAT_MSG_ADDON`). Ignore your own messages.
 - Keep the higher score. If the scores are equal, keep the earlier time.
-- Reject a score that is higher than the possible maximum for a long flight (sanity limit).
+- Ignore a record with another course version (`cv`).
+- A record above the sanity limit is kept but hidden. It shows again when the limit changes (ticket #9).
+- Remove: delete all records of the sender. Members who are offline keep the old records, because there is no server.
 - Ignore a message with an unknown protocol version.
 
 Honest limit: there is no server, so a guild member who edits the Lua can send a false score. For a guild game this is acceptable. The sanity limit stops the simple cases.
 
 ### 5.9 Settings (v1)
 
-Auto-open on or off, sound on or off, share scores on or off, reset position, reset my scores. Slash commands: `/ff`, `/ff top`, `/ff play` (practice mode without a flight, scores do not count).
+At the first login a Yes/No window asks "Share your scores with your guild?" (ticket #12).
+
+Slash commands: `/ff` (help), `/ff play`, `/ff board` (also `/ff top`), `/ff share on|off`, `/ff alerts on|off`, `/ff auto on|off`, `/ff space on|off`, `/ff reset` (position), `/ff resetscores yes`. Sound is phase 4.
 
 ## 6. Build phases
 
@@ -232,7 +248,7 @@ Tools: VS Code with the Lua language server and the WoW API extension, BugSack a
 | D8 | Attempts in one flight | You can try again during a flight. The best attempt counts. |
 | D9 | Flights with stops | Route key uses the first node and the last node only. |
 | D10 | Practice mode | `/ff play` uses a random course. Scores do not count. |
-| D11 | Sanity limit | For each route, the client measures the flight time and calculates the maximum pipes for that time, plus 10%. Before a route is measured, the limit is the value for a 15 minute flight. |
+| D11 | Sanity limit | For each route, the client measures the flight time and calculates the maximum pipes for that time, plus 10%. Before a route is measured, the limit uses the reverse route, else the value for a 15 minute flight. Exact formula: ticket #9. |
 | D12 | Visual style | WoW interface textures for v1. Custom art can come in phase 4. |
 | D13 | Code location | A new private GitHub repository in your account (for example `flappy-flight`). |
 | D14 | Record alert | When a guild member beats your best on a route, a short line shows in your own chat frame. A setting turns it off. |

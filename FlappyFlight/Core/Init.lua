@@ -11,10 +11,16 @@ if not ns.version or ns.version:find("^@") then ns.version = "dev" end
 
 local DB_VERSION = 1
 
+local function Table(v) return type(v) == "table" and v or {} end
+
 -- Default settings. A new setting gets its default value at the next login.
+-- "share" has no default: a Yes/No window asks at the first login (ticket #12).
 ns.DEFAULTS = {
     spaceToFlap = true, -- Space flaps while the game window shows (ticket #4)
     debug = false,      -- route key log and FPS line (/ff debug)
+    autoOpen = true,    -- open the game window at takeoff
+    alerts = true,      -- chat line when a guild member beats your best (D14)
+    board = true,       -- leaderboard side panel open with the game (ticket #13)
 }
 
 function ns.Print(msg, ...)
@@ -88,8 +94,25 @@ local function LoadDB()
         if db.settings[k] == nil then db.settings[k] = v end
     end
     db.practiceBest = tonumber(db.practiceBest) or 0
+    db.guilds = Table(db.guilds)           -- [guildKey][routeKey][player] = record (plan 5.7)
+    db.flightTimes = Table(db.flightTimes) -- [routeKey] = longest measured seconds (ticket #9)
+    db.routeNames = Table(db.routeNames)   -- [routeKey] = "Source > Destination" (local names)
     FlappyFlightDB = db
     ns.db = db
+
+    -- Character data: own bests and the current flight (ticket #4: /reload in a flight).
+    local char = FlappyFlightCharDB
+    if type(char) ~= "table" or (char.version or 0) > DB_VERSION then char = {} end
+    char.version = DB_VERSION
+    char.bests = Table(char.bests)         -- [routeKey] = { score, ts, cv }
+    if type(char.flight) ~= "table" then char.flight = nil end
+    FlappyFlightCharDB = char
+    ns.char = char
+end
+
+-- Call fn after a delay in seconds. Tests replace C_Timer.
+function ns.After(seconds, fn)
+    C_Timer.After(seconds, fn)
 end
 
 ns.On("ADDON_LOADED", function(_, name)

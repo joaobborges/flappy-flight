@@ -18,7 +18,8 @@ local MAX_ELAPSED = 0.25       -- after a hitch, do not run too many steps
 local frame, field, bird, scoreText, titleText, bestText, infoText, statsText
 local pipeTex = {}
 local game, opts
-local acc, endAt = 0, 0
+local acc, endAt, openedAt = 0, 0, 0
+local boardButton
 local newBest = false
 
 local function Settings() return ns.db.settings end
@@ -202,6 +203,13 @@ local function Build()
     close:SetPoint("TOPRIGHT", -2, -2)
     close:SetScript("OnClick", function() frame:Hide() end)
 
+    -- Opens the leaderboard side panel when the player closed it (ticket #13).
+    boardButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    boardButton:SetSize(80, 20)
+    boardButton:SetPoint("BOTTOMRIGHT", -10, 8)
+    boardButton:SetText("Leaderboard")
+    boardButton:SetScript("OnClick", function() ns.Fire("BoardToggled") end)
+
     bestText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     bestText:SetPoint("TOPRIGHT", -36, -10)
 
@@ -252,10 +260,12 @@ local function Build()
     frame:SetScript("OnShow", function(f)
         ApplyKeyboard()
         f:SetScript("OnUpdate", OnUpdate)
+        ns.Fire("WindowShown")
     end)
     frame:SetScript("OnHide", function(f)
         f:SetScript("OnUpdate", nil)
         if not InCombatLockdown() then f:SetPropagateKeyboardInput(true) end
+        ns.Fire("WindowHidden")
     end)
     frame:Hide()
 end
@@ -264,13 +274,29 @@ end
 -- Open the window and start a new run.
 -- o.title: text at the top. o.seed: course seed (nil = random course).
 -- o.practice: the score is a practice score. o.best: best score to show (route mode).
+-- o.route: the route key (route mode). The score counts for the route.
 function Window.Open(o)
     opts = o or { title = "Practice", practice = true }
     if not frame then Build() end
     titleText:SetText(opts.title or "")
     NewRun()
     Render(0)
+    openedAt = openedAt + 1
     frame:Show()
+    ns.Fire("WindowOpened", opts)
+end
+
+-- A number that changes each time the window opens a new game.
+function Window.OpenedAt() return openedAt end
+
+-- The route key of the open game, or nil (practice).
+function Window.Route() return frame and frame:IsShown() and opts and opts.route or nil end
+
+-- Show the "Leaderboard" button only when the side panel is closed.
+function Window.SetBoardButton(show)
+    if boardButton then
+        if show then boardButton:Show() else boardButton:Hide() end
+    end
 end
 
 -- Stop the run, for example at landing. The window stays open.
@@ -279,6 +305,13 @@ function Window.Stop()
     local was = game.state
     Sim.Stop(game)
     if was == "play" then RunEnded() end
+end
+
+-- The window frame. It is made (hidden) when it does not exist yet. The side panel
+-- attaches to it, also when only the panel shows (/ff board).
+function Window.Ensure()
+    if not frame then Build() end
+    return frame
 end
 
 function Window.Close()
@@ -295,9 +328,11 @@ function Window.Frame() return frame, field end
 
 ------------------------------------------------------------------------ commands
 ns.Command("play", function()
-    -- Practice mode: random course, the score does not count (plan 5.9).
+    -- In a flight: play the route. On the ground: practice mode, random course,
+    -- the score does not count (plan 5.9).
+    if ns.Flight and ns.Flight.OpenGame() then return end
     Window.Open({ title = "Practice", practice = true })
-end, "practice game (random course, the score does not count)")
+end, "play (in a flight: the route; on the ground: practice, the score does not count)")
 
 ns.Command("space", function(arg)
     local s = Settings()
