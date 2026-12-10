@@ -21,6 +21,8 @@ local ANIM_DEATH = 1
 local FLY_ANIMS = { 135, 548, 5, 0 } -- Fly, FlyIdle, Run, Stand: the first that the model has
 local PITCH_UP, PITCH_DOWN = math.rad(25), math.rad(40) -- ticket #22: tilt with the speed
 local PITCH_SCALE = 700   -- vertical speed (px/s) for 1 radian of tilt
+-- The camera looks along -X, so the right side of the screen is +Y: yaw pi/2 faces it.
+local BIRD_YAW = math.pi / 2
 
 local field, sky, clouds, bird, textLayer
 local birdBox = false
@@ -180,27 +182,43 @@ local function UpdateTrees(g, scroll)
 end
 
 ------------------------------------------------------------------------ bird
-local function FlyAnim(m)
+local function FlyAnim(a)
     for _, id in ipairs(FLY_ANIMS) do
-        if not m.HasAnimation or m:HasAnimation(id) then return id end
+        if not a.HasAnimation or a:HasAnimation(id) then return id end
     end
     return 0
+end
+
+-- The bird is an actor in a ModelScene, like the trees. The actor is centered on its
+-- model box, and the camera fits the box one time, so the model draws on its hit
+-- circle (Joao 11:42: the PlayerModel drew the gryphon beside its hit circle).
+local BIRD_FRAME = 40 -- px: the model box fits in this square
+local function FitBird(tries)
+    local w, depth, h = ModelBox(bird.actor)
+    if not w then
+        if tries < 20 then C_Timer.After(0.25, function() FitBird(tries + 1) end) end
+        return
+    end
+    local size = math.max(w, h, depth)
+    bird:SetCameraPosition((size / 2) / math.tan(FOV / 2) + size / 2, 0, 0)
+    bird:SetCameraOrientationByYawPitchRoll(math.pi, 0, 0)
+    bird.actor:SetPosition(0, 0, 0)
 end
 
 local function SetBirdModel()
     local display = TAXI[UnitFactionGroup("player")] or TAXI.Alliance
     if bird.display == display then return end
     bird.display = display
-    bird:SetDisplayInfo(display)
-    bird:SetCamDistanceScale(1)
-    bird:SetFacing(math.rad(90))
-    bird.anim = nil
+    bird.actor:SetModelByCreatureDisplayID(display)
+    bird.actor:SetYaw(BIRD_YAW) -- face the right side of the screen
+    bird.anim = -1
+    FitBird(0)
 end
 
 local function Animate(id)
     if bird.anim ~= id then
         bird.anim = id
-        bird:SetAnimation(id)
+        bird.actor:SetAnimation(id)
     end
 end
 
@@ -218,9 +236,18 @@ function Art.Build(f)
     for i = 1, PAIRS * 2 do scenes[i] = NewScene(i) end
     FitCameras(0)
 
-    bird = CreateFrame("PlayerModel", nil, field)
-    bird:SetSize(64, 64)
+    bird = CreateFrame("ModelScene", nil, field)
+    bird:SetSize(BIRD_FRAME, BIRD_FRAME)
     bird:SetFrameLevel(field:GetFrameLevel() + 5)
+    bird:SetCameraFieldOfView(FOV)
+    bird:SetCameraNearClip(0.1)
+    bird:SetCameraFarClip(2000)
+    bird:SetLightVisible(true)
+    bird:SetLightDirection(-0.5, 0.3, -0.8)
+    bird:SetLightAmbientColor(0.7, 0.7, 0.7)
+    bird:SetLightDiffuseColor(0.8, 0.8, 0.8)
+    bird.actor = bird:CreateActor()
+    bird.actor:SetUseCenterForOrigin(true, true, true)
     bird.display, bird.anim = 0, -1
 
     textLayer = CreateFrame("Frame", nil, field)
@@ -247,12 +274,12 @@ function Art.Update(g, y, scroll, elapsed)
     end
     if g.state ~= lastState then
         lastState = g.state
-        Animate(g.state == "dead" and ANIM_DEATH or FlyAnim(bird))
+        Animate(g.state == "dead" and ANIM_DEATH or FlyAnim(bird.actor))
     end
     if g.state == "play" then
-        bird:SetPitch(math.max(-PITCH_UP, math.min(PITCH_DOWN, -g.vy / PITCH_SCALE)))
+        bird.actor:SetPitch(math.max(-PITCH_UP, math.min(PITCH_DOWN, -g.vy / PITCH_SCALE)))
     elseif g.state == "ready" then
-        bird:SetPitch(0)
+        bird.actor:SetPitch(0)
     end
     UpdateTrees(g, scroll)
     -- The clouds stop when the run ends (ticket #22).
@@ -265,6 +292,13 @@ end
 -- For the tests.
 function Art.Scenes() return scenes end
 function Art.Bird() return bird end
+
+-- Test: turn the bird 180 degrees if it faces the wrong side on this client.
+ns.Command("birdflip", function()
+    BIRD_YAW = BIRD_YAW + math.pi
+    if bird then bird.actor:SetYaw(BIRD_YAW) end
+    ns.Print("Bird yaw %.0f degrees.", math.deg(BIRD_YAW) % 360)
+end)
 
 ns.Command("boxes", function()
     if not field then ns.Window.Ensure() end

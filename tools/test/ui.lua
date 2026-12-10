@@ -99,7 +99,7 @@ function methods:UnregisterEvent(e) self.events[e] = nil end
 local modelLoads, displays, anims = 0, {}, {}
 function methods:CreateActor() return New("Actor", nil, self) end
 function methods:SetModelByFileID(id) modelLoads = modelLoads + 1; self.file = id end
-function methods:SetDisplayInfo(id) displays[#displays + 1] = id end
+function methods:SetModelByCreatureDisplayID(id) displays[#displays + 1] = id end
 function methods:SetAnimation(id) anims[#anims + 1] = id; self.anim = id end
 function methods:HasAnimation(id) return id == 135 or id == 1 end
 function methods:GetFrameLevel() return rawget(self, "level") or 1 end
@@ -181,7 +181,7 @@ local scenes = Art.Scenes()
 check(#scenes == 16, "a pool of 16 tree ModelScenes is made")
 check(modelLoads == 16, "the tree model loads one time in each pool frame")
 check(scenes[1].kind == "ModelScene" and scenes[1].actor.file == 189927, "the trees are Elwynn canopy models")
-check(Art.Bird().kind == "PlayerModel" and displays[1] == 1149, "the bird is the taxi gryphon model (Alliance)")
+check(Art.Bird().kind == "ModelScene" and displays[1] == 1149, "the bird is the taxi gryphon model (Alliance)")
 local fieldLevel = field:GetFrameLevel()
 check(scenes[1].level == fieldLevel + 2 and Art.Bird().level == fieldLevel + 5,
     "draw order: trees under the bird")
